@@ -1,0 +1,331 @@
+// Všechny výpočty aplikace na jednom místě (čisté funkce, testy v calc.test.ts).
+import type { Alokace, Byt, DB, Investor, Klient } from "./types";
+
+const DEN = 86_400_000;
+const fmtDatum = (d: string) => d.split("-").reverse().map(Number).join(". ");
+
+export const POPLATEK_KLIENT = 0.25; // klient si kupce našel sám
+export const POPLATEK_KLIENT_KUPEC = 0.35; // kupce našla firma
+
+export function dnes(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function dnyMezi(od: string, do_: string): number {
+  return Math.round((Date.parse(do_) - Date.parse(od)) / DEN);
+}
+
+export function pridejMesice(datum: string, mesice: number): string {
+  const d = new Date(datum + "T00:00:00Z");
+  d.setUTCMonth(d.getUTCMonth() + mesice);
+  return d.toISOString().slice(0, 10);
+}
+
+export function jmenoInvestora(i: Pick<Investor, "je_firma" | "typ" | "jmeno" | "prijmeni" | "nazev_firmy">): string {
+  if (i.typ === "po" && i.nazev_firmy) return i.nazev_firmy;
+  const j = `${i.jmeno} ${i.prijmeni}`.trim();
+  return j || i.nazev_firmy || "Bez jména";
+}
+
+export function jmenoKlienta(k: Pick<Klient, "jmeno" | "prijmeni">): string {
+  return `${k.jmeno} ${k.prijmeni}`.trim() || "Bez jména";
+}
+
+export function nazevBytu(b: Pick<Byt, "nazev" | "adresa" | "mesto">): string {
+  if (b.nazev) return b.nazev;
+  if (b.adresa) return b.mesto ? `${b.adresa}, ${b.mesto}` : b.adresa;
+  return b.mesto ? `Byt – ${b.mesto}` : "Nový byt";
+}
+
+export const jeAktivni = (b: Byt) => b.faze !== "prodano";
+
+// ---------- Byt ----------
+
+export function bytNaklady(b: Byt, db: Pick<DB, "naklady">) {
+  const reko = db.naklady.filter((n) => n.byt_id === b.id).reduce((s, n) => s + n.castka, 0);
+  const kupni = b.kupni_cena ?? 0;
+  const ostatni = b.ostatni_naklady ?? 0;
+  return { kupni, ostatni, reko, celkem: kupni + ostatni + reko };
+}
+
+export function bytFinancovani(b: Byt, db: Pick<DB, "alokace">) {
+  const alokace = db.alokace.filter((a) => a.byt_id === b.id);
+  const poInvestorech = new Map<string, number>();
+  let byt = 0;
+  let reko = 0;
+  for (const a of alokace) {
+    poInvestorech.set(a.investor_id, (poInvestorech.get(a.investor_id) ?? 0) + a.castka);
+    if (a.ucel === "reko") reko += a.castka;
+    else byt += a.castka;
+  }
+  return { alokace, poInvestorech, byt, reko, celkem: byt + reko };
+}
+
+/** Zisk bytu. U prodaného skutečný, jinak odhad z předpokládané prodejní ceny (nebo null). */
+export function bytZisk(b: Byt, db: Pick<DB, "naklady">) {
+  const n = bytNaklady(b, db);
+  const prodano = b.faze === "prodano" && b.prodejni_cena != null;
+  const cena = prodano ? b.prodejni_cena : (b.prodejni_cena ?? b.predpokladana_cena);
+  if (cena == null) return { zisk: null as number | null, odhad: !prodano, roi: null as number | null, naklady: n };
+  const zisk = cena - n.celkem;
+  return { zisk, odhad: !prodano, roi: n.celkem > 0 ? zisk / n.celkem : null, naklady: n };
+}
+
+/** Rozdělení zisku bytu financovaného investory: podíl = vložená částka / celkem vloženo. */
+export function bytRozdeleni(b: Byt, db: Pick<DB, "naklady" | "alokace">) {
+  const { zisk } = bytZisk(b, db);
+  const f = bytFinancovani(b, db);
+  const radky = [...f.poInvestorech.entries()].map(([investor_id, castka]) => {
+    const podil = f.celkem > 0 ? castka / f.celkem : 0;
+    return { investor_id, castka, podil, zisk: zisk == null ? null : Math.round(zisk * podil) };
+  });
+  return { radky, financovano: f.celkem, zisk };
+}
+
+/** U klientského flipu: poplatek firmy 25 % (35 %, když kupce našla firma). Ze ztráty se nebere nic. */
+export function klientskyFlip(b: Byt, db: Pick<DB, "naklady">) {
+  const { zisk, odhad } = bytZisk(b, db);
+  const sazba = b.kupce_nasla_firma ? POPLATEK_KLIENT_KUPEC : POPLATEK_KLIENT;
+  if (zisk == null) return { zisk, odhad, sazba, poplatek: null as number | null, klientovi: null as number | null };
+  const poplatek = zisk > 0 ? Math.round(zisk * sazba) : 0;
+  return { zisk, odhad, sazba, poplatek, klientovi: zisk - poplatek };
+}
+
+export function delkaFlipu(b: Byt): number | null {
+  if (!b.datum_koupe || !b.datum_prodeje) return null;
+  return dnyMezi(b.datum_koupe, b.datum_prodeje);
+}
+
+// ---------- Investor ----------
+
+export function investorStav(inv: Investor, db: DB, ke_dni = dnes()) {
+  const pohyby = db.pohyby.filter((p) => p.investor_id === inv.id);
+  const suma = (t: string) => pohyby.filter((p) => p.typ === t).reduce((s, p) => s + p.castka, 0);
+  const vklady = suma("vklad");
+  const vybery = suma("vyber");
+  const vyplaty = suma("vyplata");
+
+  const bytyById = new Map(db.byty.map((b) => [b.id, b]));
+  const moje = db.alokace.filter((a) => a.investor_id === inv.id);
+  const bytIds = [...new Set(moje.map((a) => a.byt_id))];
+
+  let realizovanyZisk = 0;
+  let ocekavanyZisk = 0;
+  let alokovanoByt = 0;
+  let alokovanoReko = 0;
+  const byty = bytIds
+    .map((id) => bytyById.get(id))
+    .filter((b): b is Byt => !!b)
+    .map((b) => {
+      const r = bytRozdeleni(b, db).radky.find((x) => x.investor_id === inv.id);
+      const castka = r?.castka ?? 0;
+      const aktivni = jeAktivni(b);
+      if (aktivni) {
+        for (const a of moje.filter((a) => a.byt_id === b.id)) {
+          if (a.ucel === "reko") alokovanoReko += a.castka;
+          else alokovanoByt += a.castka;
+        }
+        if (r?.zisk != null) ocekavanyZisk += r.zisk;
+      } else if (r?.zisk != null) {
+        realizovanyZisk += r.zisk;
+      }
+      return { byt: b, castka, podil: r?.podil ?? 0, zisk: r?.zisk ?? null, aktivni };
+    });
+
+  // zisk z prodaných bytů se reinvestuje → navyšuje kapitál v poolu
+  const kapital = vklady - vybery - vyplaty + realizovanyZisk;
+  const alokovano = alokovanoByt + alokovanoReko;
+  const volne = kapital - alokovano;
+
+  const prvniVklad = pohyby.filter((p) => p.typ === "vklad").map((p) => p.datum).sort()[0] ?? null;
+  const zacatek = inv.datum_smlouvy ?? prvniVklad;
+  const konec = zacatek ? pridejMesice(zacatek, inv.delka_mesice || 24) : null;
+  const dnyDoKonce = konec ? dnyMezi(ke_dni, konec) : null;
+
+  const roi = vklady > 0 ? realizovanyZisk / vklady : null;
+  const roky = zacatek ? dnyMezi(zacatek, ke_dni) / 365 : 0;
+  const vynosPa = vklady > 0 && roky >= 0.25 ? realizovanyZisk / vklady / roky : null;
+
+  // poslední pohyb kapitálu (vklad nebo alokace) – pro hlídání nevyužitých peněz
+  const posledni = [...pohyby.map((p) => p.datum), ...moje.map((a) => a.datum ?? a.created_at.slice(0, 10))].sort().pop() ?? null;
+
+  return {
+    vklady, vybery, vyplaty, realizovanyZisk, ocekavanyZisk, kapital,
+    alokovano, alokovanoByt, alokovanoReko, volne,
+    nevyplacenyZisk: realizovanyZisk - vyplaty,
+    zacatek, konec, dnyDoKonce, roi, vynosPa, byty, posledniPohyb: posledni,
+  };
+}
+
+export type InvestorStav = ReturnType<typeof investorStav>;
+
+// ---------- Úvěrový klient ----------
+
+export function klientStav(k: Klient, db: DB) {
+  const byty = db.byty.filter((b) => b.financovani === "klient" && b.klient_id === k.id);
+  const aktivni = byty.filter(jeAktivni);
+  const vyuzito = aktivni.reduce((s, b) => s + (b.kupni_cena ?? 0), 0);
+  const vyse = k.vyse_uveru ?? 0;
+  let poplatky = 0;
+  let ziskKlienta = 0;
+  for (const b of byty.filter((b) => !jeAktivni(b))) {
+    const f = klientskyFlip(b, db);
+    poplatky += f.poplatek ?? 0;
+    ziskKlienta += f.klientovi ?? 0;
+  }
+  return { byty, aktivni, vyse, vyuzito, zbyva: vyse - vyuzito, poplatky, ziskKlienta };
+}
+
+// ---------- Přehled ----------
+
+export function prehled(db: DB) {
+  const stavy = db.investori.map((i) => ({ i, s: investorStav(i, db) }));
+  const sum = (f: (x: (typeof stavy)[number]) => number) => stavy.reduce((a, x) => a + f(x), 0);
+  const prodane = db.byty.filter((b) => !jeAktivni(b));
+  const aktivni = db.byty.filter(jeAktivni);
+  const zisky = prodane.map((b) => bytZisk(b, db)).filter((z) => z.zisk != null);
+  const delky = prodane.map(delkaFlipu).filter((d): d is number => d != null);
+  const klienti = db.klienti.map((k) => klientStav(k, db));
+  const ziskCelkem = zisky.reduce((a, z) => a + (z.zisk ?? 0), 0);
+  const roiBytu = zisky.map((z) => z.roi).filter((r): r is number => r != null);
+
+  return {
+    kapital: sum((x) => x.s.kapital),
+    vlozeno: sum((x) => x.s.vklady - x.s.vybery),
+    volne: sum((x) => Math.max(0, x.s.volne)),
+    vBytech: sum((x) => x.s.alokovanoByt),
+    vReko: sum((x) => x.s.alokovanoReko),
+    vyplaceno: sum((x) => x.s.vyplaty),
+    ziskInvestoru: sum((x) => x.s.realizovanyZisk),
+    ocekavanyZisk: sum((x) => x.s.ocekavanyZisk),
+    pocetInvestoru: db.investori.filter((i) => !i.je_firma && i.faze !== "ukonceno").length,
+    aktivniByty: aktivni.length,
+    prodaneByty: prodane.length,
+    ziskCelkem,
+    prumernyZisk: zisky.length ? ziskCelkem / zisky.length : null,
+    prumerneRoi: roiBytu.length ? roiBytu.reduce((a, b) => a + b, 0) / roiBytu.length : null,
+    prumernaDelka: delky.length ? Math.round(delky.reduce((a, b) => a + b, 0) / delky.length) : null,
+    poplatkyKlienti: klienti.reduce((a, k) => a + k.poplatky, 0),
+    uverZbyva: klienti.reduce((a, k) => a + Math.max(0, k.zbyva), 0),
+    stavy,
+  };
+}
+
+/** Zisk z prodejů po měsících (pro graf). */
+export function ziskPoMesicich(db: DB) {
+  const m = new Map<string, number>();
+  for (const b of db.byty) {
+    if (jeAktivni(b) || !b.datum_prodeje) continue;
+    const z = bytZisk(b, db).zisk;
+    if (z == null) continue;
+    const k = b.datum_prodeje.slice(0, 7);
+    m.set(k, (m.get(k) ?? 0) + z);
+  }
+  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([mesic, zisk]) => ({ mesic, zisk }));
+}
+
+// ---------- Novinky (upozornění v aplikaci) ----------
+
+export interface Novinka {
+  uroven: "akce" | "pozor" | "info";
+  text: string;
+  odkaz: string;
+}
+
+export function novinky(db: DB, ke_dni = dnes()): Novinka[] {
+  const out: Novinka[] = [];
+  for (const i of db.investori) {
+    if (i.faze === "ukonceno") continue;
+    const s = investorStav(i, db, ke_dni);
+    const jm = jmenoInvestora(i);
+    if (!i.je_firma && s.dnyDoKonce != null) {
+      if (s.dnyDoKonce < 0)
+        out.push({ uroven: "akce", text: `${jm}: investiční období skončilo ${-s.dnyDoKonce} dní zpět – domluvit pokračování nebo výplatu.`, odkaz: `/investori/${i.id}` });
+      else if (s.dnyDoKonce <= 60)
+        out.push({ uroven: "pozor", text: `${jm}: období končí za ${s.dnyDoKonce} dní (${fmtDatum(s.konec!)}). Nevyplacený zisk ${Math.round(s.nevyplacenyZisk).toLocaleString("cs-CZ")} Kč.`, odkaz: `/investori/${i.id}` });
+    }
+    if (s.volne >= 50_000) {
+      const dny = s.posledniPohyb ? dnyMezi(s.posledniPohyb, ke_dni) : 0;
+      if (dny >= 30)
+        out.push({ uroven: "pozor", text: `${jm}: ${Math.round(s.volne).toLocaleString("cs-CZ")} Kč leží nevyužito už ${dny} dní.`, odkaz: `/investori/${i.id}` });
+    }
+    if (s.volne < -1)
+      out.push({ uroven: "akce", text: `${jm}: v bytech je o ${Math.round(-s.volne).toLocaleString("cs-CZ")} Kč víc, než má v poolu.`, odkaz: `/investori/${i.id}` });
+  }
+  for (const b of db.byty) {
+    if (!jeAktivni(b)) continue;
+    const nazev = nazevBytu(b);
+    const n = bytNaklady(b, db);
+    if (b.financovani === "investori" && ["rezervace", "koupeno", "rekonstrukce"].includes(b.faze)) {
+      const chybi = n.celkem - bytFinancovani(b, db).celkem;
+      if (chybi > 1000)
+        out.push({ uroven: "akce", text: `${nazev}: chybí pokrýt ${Math.round(chybi).toLocaleString("cs-CZ")} Kč nákladů – přiřaď investory.`, odkaz: `/byty/${b.id}` });
+    }
+    if (b.rozpocet_reko && n.reko > b.rozpocet_reko)
+      out.push({ uroven: "pozor", text: `${nazev}: rekonstrukce přetažena o ${Math.round(n.reko - b.rozpocet_reko).toLocaleString("cs-CZ")} Kč.`, odkaz: `/byty/${b.id}` });
+    if (b.faze === "prodej" && b.faze_od) {
+      const dny = dnyMezi(b.faze_od, ke_dni);
+      if (dny >= 60) out.push({ uroven: "info", text: `${nazev}: v prodeji už ${dny} dní.`, odkaz: `/byty/${b.id}` });
+    }
+  }
+  for (const k of db.klienti) {
+    if (k.faze === "hotovo") continue;
+    const s = klientStav(k, db);
+    if (s.vyse > 0 && s.zbyva >= 500_000 && s.aktivni.length === 0)
+      out.push({ uroven: "info", text: `${jmenoKlienta(k)}: má volný úvěr ${Math.round(s.zbyva).toLocaleString("cs-CZ")} Kč – najít mu byt.`, odkaz: `/klienti/${k.id}` });
+  }
+  const poradi = { akce: 0, pozor: 1, info: 2 };
+  return out.sort((a, b) => poradi[a.uroven] - poradi[b.uroven]);
+}
+
+// ---------- Návrh financování (pravidla; AI přijde ve verzi 2) ----------
+
+export const MIN_DNU_DO_KONCE = 150;
+
+export interface NavrhRadek {
+  investor: Investor;
+  castka: number;
+  ucel: "byt" | "reko";
+}
+
+/**
+ * Poskládá investory na potřebnou částku. Přednost mají ti, jejichž peníze leží nejdéle,
+ * a u každé části nejdřív ti, kdo smí jen na ni (jen byt / jen reko), potom „oboje“. Firma až nakonec.
+ */
+export function navrhFinancovani(db: DB, potreba: { byt: number; reko: number }, ke_dni = dnes()) {
+  const kandidati = db.investori
+    .filter((i) => i.faze !== "ukonceno" && i.faze !== "rozhodnuti")
+    .map((i) => ({ i, s: investorStav(i, db, ke_dni) }))
+    .filter((x) => x.s.volne > 0)
+    // komu období brzy končí, toho do nového flipu nedávám (flip trvá cca půl roku)
+    .filter((x) => x.i.je_firma || x.s.dnyDoKonce == null || x.s.dnyDoKonce >= MIN_DNU_DO_KONCE)
+    .sort((a, b) => {
+      if (a.i.je_firma !== b.i.je_firma) return a.i.je_firma ? 1 : -1;
+      return (a.s.posledniPohyb ?? "").localeCompare(b.s.posledniPohyb ?? "");
+    });
+  const zbyva = new Map(kandidati.map((x) => [x.i.id, x.s.volne]));
+  const radky: NavrhRadek[] = [];
+
+  const rozdel = (ucel: "byt" | "reko", castka: number) => {
+    let chybi = castka;
+    const poradi = [...kandidati.filter((x) => x.i.ucel === ucel), ...kandidati.filter((x) => x.i.ucel === "oboje")];
+    for (const { i } of poradi) {
+      if (chybi <= 0) break;
+      const volne = zbyva.get(i.id) ?? 0;
+      if (volne <= 0) continue;
+      const dej = Math.min(volne, chybi);
+      zbyva.set(i.id, volne - dej);
+      chybi -= dej;
+      radky.push({ investor: i, castka: Math.round(dej), ucel });
+    }
+    return Math.max(0, chybi);
+  };
+
+  const chybiReko = rozdel("reko", potreba.reko); // reko první, ať „jen reko“ peníze nezůstanou ležet
+  const chybiByt = rozdel("byt", potreba.byt);
+  return { radky, chybiByt, chybiReko };
+}
+
+export function muzeNaUcel(inv: Investor, ucel: Alokace["ucel"]): boolean {
+  return inv.ucel === "oboje" || inv.ucel === ucel;
+}

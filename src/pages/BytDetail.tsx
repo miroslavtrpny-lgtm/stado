@@ -1,0 +1,239 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ArrowRightLeft, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { useStore } from "@/lib/store";
+import { bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
+import { BYT_FAZE, UCEL_NAZEV, type Alokace, type Byt, type Naklad } from "@/lib/types";
+import { datum, kc, pct } from "@/lib/format";
+import { PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FormDialog } from "@/components/FormDialog";
+import { bytFields, nakladFields, ocistit } from "@/components/forms";
+import { AlokaceDialog } from "@/components/AlokaceDialog";
+import { cn } from "@/lib/utils";
+
+export default function BytDetail() {
+  const { id } = useParams();
+  const { db, nacita, upravit, vlozit, smazat } = useStore();
+  const nav = useNavigate();
+  const [edit, setEdit] = useState(false);
+  const [naklad, setNaklad] = useState<Partial<Naklad> | null>(null);
+  const [alok, setAlok] = useState<{ upravit?: Alokace } | null>(null);
+  const [navrh, setNavrh] = useState(false);
+  const [preprodej, setPreprodej] = useState(false);
+  const [del, setDel] = useState(false);
+
+  const b = db.byty.find((x) => x.id === id);
+  if (nacita) return null;
+  if (!b) return <Prazdne>Byt nenalezen. <Link to="/byty" className="text-primary underline">Zpět</Link></Prazdne>;
+
+  const n = bytNaklady(b, db);
+  const z = bytZisk(b, db);
+  const fin = bytFinancovani(b, db);
+  const rozdeleni = bytRozdeleni(b, db);
+  const naklady = db.naklady.filter((x) => x.byt_id === b.id);
+  const delka = delkaFlipu(b);
+  const klient = b.klient_id ? db.klienti.find((k) => k.id === b.klient_id) : null;
+  const kf = klientskyFlip(b, db);
+  const rozpocet = b.rozpocet_reko ?? 0;
+
+  const potrebaByt = Math.max(0, n.kupni + n.ostatni - fin.byt);
+  const potrebaReko = Math.max(0, Math.max(rozpocet, n.reko) - fin.reko);
+  const navrhVysledek = navrhFinancovani(db, { byt: potrebaByt, reko: potrebaReko });
+
+  const zmenFazi = (f: string) => {
+    const patch: Partial<Byt> = { faze: f as Byt["faze"], faze_od: dnes() };
+    if (f === "koupeno" && !b.datum_koupe) patch.datum_koupe = dnes();
+    if (f === "prodano" && !b.datum_prodeje) patch.datum_prodeje = dnes();
+    void upravit("byty", b.id, patch);
+  };
+
+  const pouzitNavrh = async () => {
+    for (const r of navrhVysledek.radky) await vlozit("alokace", { byt_id: b.id, investor_id: r.investor.id, castka: r.castka, ucel: r.ucel, datum: dnes() });
+    toast.success(`Přiřazeno ${navrhVysledek.radky.length} investorů`);
+    setNavrh(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      <Link to="/byty" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Byty</Link>
+      <PageHeader title={nazevBytu(b)} sub={<span className="flex flex-wrap items-center gap-2">{[b.dispozice, b.mesto, b.financovani === "klient" ? "úvěrový klient" : "kapitál investorů"].filter(Boolean).join(" · ")} <Stitky items={b.stitky} /></span>}>
+        <Select value={b.faze} onValueChange={zmenFazi}>
+          <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+          <SelectContent>{BYT_FAZE.map((f) => <SelectItem key={f.id} value={f.id}><span className="inline-block size-2 rounded-full" style={{ background: f.barva }} /> {f.nazev}</SelectItem>)}</SelectContent>
+        </Select>
+        <Button variant="outline" onClick={() => setEdit(true)}><Pencil className="size-4" /> Upravit</Button>
+        <Button variant="ghost" size="icon" onClick={() => setDel(true)} aria-label="Smazat"><Trash2 className="size-4" /></Button>
+      </PageHeader>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+        <Stat label="Kupní cena" value={kc(b.kupni_cena)} sub={b.ostatni_naklady ? `+ poplatky ${kc(b.ostatni_naklady)}` : undefined} />
+        <Stat label="Rekonstrukce" value={kc(n.reko)} sub={rozpocet ? `rozpočet ${kc(rozpocet)}` : undefined} tone={rozpocet && n.reko > rozpocet ? "bad" : undefined} />
+        <Stat label="Náklady celkem" value={kc(n.celkem)} />
+        <Stat label={b.faze === "prodano" ? "Prodáno za" : "Předpokládaná cena"} value={kc(b.faze === "prodano" ? b.prodejni_cena : (b.prodejni_cena ?? b.predpokladana_cena))} sub={delka != null ? `flip trval ${delka} dní` : b.datum_koupe ? `koupeno ${datum(b.datum_koupe)}` : undefined} />
+        <Stat label={z.odhad ? "Zisk (odhad)" : "Zisk"} value={kc(z.zisk)} sub={z.roi != null ? `ROI ${pct(z.roi)}` : undefined} tone={z.zisk == null ? undefined : z.zisk >= 0 ? "good" : "bad"} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        {b.financovani === "investori" ? (
+          <Panel className="lg:col-span-3" title="Financování a rozdělení zisku" action={
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setNavrh(true)}><Sparkles className="size-4" /> Navrhnout</Button>
+              <Button size="sm" onClick={() => setAlok({})}><Plus className="size-4" /> Přiřadit</Button>
+            </div>}>
+            <div className="mb-4 space-y-1.5">
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground">Pokryto</span><span className="num font-medium">{kc(fin.celkem)} z {kc(n.celkem)}</span></div>
+              <Progress value={fin.celkem} max={Math.max(n.celkem, 1)} tone={fin.celkem >= n.celkem ? "good" : "warn"} />
+              {n.celkem - fin.celkem > 1000 && <p className="text-xs text-warn">Chybí pokrýt {kc(n.celkem - fin.celkem)} (byt {kc(potrebaByt)}{potrebaReko ? `, reko ${kc(potrebaReko)}` : ""}).</p>}
+              {fin.celkem - n.celkem > 1000 && <p className="text-xs text-muted-foreground">Vloženo o {kc(fin.celkem - n.celkem)} víc než náklady – rezerva projektu.</p>}
+            </div>
+            {fin.alokace.length === 0 ? <Prazdne>Zatím žádní investoři. Klikni na „Navrhnout“ – poskládám to z volných peněz.</Prazdne> : (
+              <div className="-mx-4 overflow-x-auto">
+                <table className="w-full min-w-[480px] text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr><th className="px-4 py-1.5 font-medium">Investor</th><th className="px-2 font-medium">Na co</th><th className="px-2 text-right font-medium">Částka</th><th className="px-2 text-right font-medium">Podíl</th><th className="px-4 text-right font-medium">{z.odhad ? "Zisk (odhad)" : "Zisk"}</th></tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {fin.alokace.map((a) => {
+                      const inv = db.investori.find((i) => i.id === a.investor_id);
+                      const podil = fin.celkem ? a.castka / fin.celkem : 0;
+                      return (
+                        <tr key={a.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setAlok({ upravit: a })}>
+                          <td className="px-4 py-2">{inv ? <Link to={`/investori/${inv.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{jmenoInvestora(inv)}</Link> : "?"}</td>
+                          <td className="px-2 text-xs text-muted-foreground">{a.ucel === "reko" ? "rekonstrukce" : "koupě"}</td>
+                          <td className="num px-2 text-right">{kc(a.castka)}</td>
+                          <td className="num px-2 text-right">{pct(podil)}</td>
+                          <td className={cn("num px-4 text-right", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>{z.zisk == null ? "–" : kc(Math.round(z.zisk * podil))}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {rozdeleni.radky.length > 0 && z.zisk != null && <p className="mt-3 text-xs text-muted-foreground">Zisk {kc(z.zisk)} se dělí podle podílu na vložených penězích. Po prodeji se zisk každému připíše do poolu (reinvestice).</p>}
+          </Panel>
+        ) : (
+          <Panel className="lg:col-span-3" title="Úvěrový klient" action={b.faze !== "prodano" && <Button size="sm" variant="outline" onClick={() => setPreprodej(true)}><ArrowRightLeft className="size-4" /> Prodat jinému klientovi</Button>}>
+            {klient ? (
+              <>
+                <Link to={`/klienti/${klient.id}`} className="text-base font-medium hover:underline">{jmenoKlienta(klient)}</Link>
+                <div className="mt-1 text-xs text-muted-foreground">{[klient.banka, klient.telefon].filter(Boolean).join(" · ")}</div>
+                <div className="mt-3">
+                  <Radek label="Zisk z flipu">{kc(kf.zisk)}{kf.odhad && kf.zisk != null ? " (odhad)" : ""}</Radek>
+                  <Radek label={`Náš poplatek (${pct(kf.sazba, 0)}${b.kupce_nasla_firma ? ", kupce najdeme my" : ", kupce si najde sám"})`}>{kc(kf.poplatek)}</Radek>
+                  <Radek label="Klientovi zůstane">{kc(kf.klientovi)}</Radek>
+                  <Radek label="Zbývající úvěr klienta">{kc(klientStav(klient, db).zbyva)}</Radek>
+                </div>
+              </>
+            ) : <Prazdne>Klient není vybraný – uprav byt.</Prazdne>}
+          </Panel>
+        )}
+
+        <Panel className="lg:col-span-2" title="Rekonstrukce" action={<Button size="sm" variant="outline" onClick={() => setNaklad({ datum: dnes() })}><Plus className="size-4" /> Náklad</Button>}>
+          {rozpocet > 0 && (
+            <div className="mb-3 space-y-1.5">
+              <div className="flex justify-between text-sm"><span className="text-muted-foreground">Utraceno</span><span className="num font-medium">{kc(n.reko)} / {kc(rozpocet)}</span></div>
+              <Progress value={n.reko} max={rozpocet} tone={n.reko > rozpocet ? "bad" : n.reko > rozpocet * 0.9 ? "warn" : undefined} />
+            </div>
+          )}
+          {naklady.length === 0 ? <Prazdne>Žádné náklady.</Prazdne> : (
+            <ul className="divide-y">
+              {naklady.map((x) => (
+                <li key={x.id} className="flex items-center gap-2 py-2 text-sm">
+                  <button className="min-w-0 flex-1 text-left" onClick={() => setNaklad(x)}>
+                    <div className="font-medium">{x.popis}</div>
+                    <div className="truncate text-xs text-muted-foreground">{[x.dodavatel, x.datum && datum(x.datum)].filter(Boolean).join(" · ")}</div>
+                  </button>
+                  <span className="num">{kc(x.castka)}</span>
+                  <button onClick={() => smazat("naklady", x.id)} className="p-1 text-muted-foreground hover:text-bad" aria-label="Smazat náklad"><Trash2 className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+
+      <Panel title="Údaje">
+        <div className="grid gap-x-8 sm:grid-cols-2">
+          <Radek label="Adresa">{b.adresa}</Radek>
+          <Radek label="Město">{b.mesto}</Radek>
+          <Radek label="Datum koupě">{b.datum_koupe ? datum(b.datum_koupe) : null}</Radek>
+          <Radek label="Datum prodeje">{b.datum_prodeje ? datum(b.datum_prodeje) : null}</Radek>
+          <Radek label="V aktuální fázi od">{b.faze_od ? datum(b.faze_od) : null}</Radek>
+          <Radek label="Předpokládaná cena">{kc(b.predpokladana_cena)}</Radek>
+        </div>
+        {b.poznamky && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{b.poznamky}</p>}
+      </Panel>
+
+      <FormDialog open={edit} onOpenChange={setEdit} title="Upravit byt" wide fields={bytFields(db)} initial={{ ...b }}
+        onSubmit={(v) => {
+          const patch = ocistit<Byt>(v);
+          if (patch.faze !== b.faze) patch.faze_od = dnes();
+          if (patch.financovani === "investori") patch.klient_id = null;
+          return upravit("byty", b.id, patch);
+        }} />
+      <FormDialog open={!!naklad} onOpenChange={(o) => !o && setNaklad(null)} title={naklad?.id ? "Upravit náklad" : "Nový náklad na rekonstrukci"} fields={nakladFields} initial={naklad ?? {}}
+        onSubmit={async (v) => {
+          const row = { popis: v.popis as string, castka: v.castka as number, datum: (v.datum as string) ?? null, dodavatel: (v.dodavatel as string) ?? null };
+          if (naklad?.id) return upravit("naklady", naklad.id, row);
+          return !!(await vlozit("naklady", { ...row, byt_id: b.id }));
+        }} />
+      <AlokaceDialog open={!!alok} onOpenChange={(o) => !o && setAlok(null)} bytId={b.id} upravit={alok?.upravit} />
+
+      <Dialog open={navrh} onOpenChange={setNavrh}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Návrh financování</DialogTitle>
+            <DialogDescription>Potřeba: koupě {kc(potrebaByt)}{potrebaReko ? `, rekonstrukce ${kc(potrebaReko)}` : ""}. Beru volné peníze – přednost mají ti, komu leží nejdéle, a respektuji, na co investor posílá peníze. Firma až nakonec. Kdo má konec období za méně než {MIN_DNU_DO_KONCE} dní, do nového bytu nejde.</DialogDescription>
+          </DialogHeader>
+          {potrebaByt + potrebaReko === 0 ? <Prazdne>Byt je plně pokrytý (nebo chybí kupní cena / rozpočet reko).</Prazdne> : navrhVysledek.radky.length === 0 ? <Prazdne>Nikdo nemá volné peníze.</Prazdne> : (
+            <ul className="divide-y text-sm">
+              {navrhVysledek.radky.map((r, i) => (
+                <li key={i} className="flex justify-between gap-3 py-2">
+                  <span><span className="font-medium">{jmenoInvestora(r.investor)}</span> <span className="text-xs text-muted-foreground">· {r.ucel === "reko" ? "rekonstrukce" : "koupě"} · {UCEL_NAZEV[r.investor.ucel].toLowerCase()}</span></span>
+                  <span className="num font-medium">{kc(r.castka)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(navrhVysledek.chybiByt > 0 || navrhVysledek.chybiReko > 0) && potrebaByt + potrebaReko > 0 && (
+            <p className="text-sm text-warn">Ani tak nestačí: chybí {kc(navrhVysledek.chybiByt + navrhVysledek.chybiReko)}. Zvaž nového investora nebo úvěrového klienta.</p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNavrh(false)}>Zavřít</Button>
+            <Button disabled={!navrhVysledek.radky.length} onClick={pouzitNavrh}>Přiřadit podle návrhu</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <FormDialog open={preprodej} onOpenChange={setPreprodej} title="Prodat byt jinému úvěrovému klientovi"
+        description="Tento byt se označí jako prodaný a u kupujícího klienta se založí jako jeho nový byt (koupený za tuto cenu)."
+        initial={{ kupujici: "", cena: b.predpokladana_cena ?? "", datum: dnes() }}
+        fields={() => [
+          { key: "kupujici", label: "Kupující klient", type: "select", full: true, options: db.klienti.filter((k) => k.id !== b.klient_id).map((k) => ({ value: k.id, label: `${jmenoKlienta(k)} – volný úvěr ${kc(klientStav(k, db).zbyva)}` })) },
+          { key: "cena", label: "Prodejní cena", type: "money", required: true },
+          { key: "datum", label: "Datum", type: "date" },
+        ]}
+        submitLabel="Prodat"
+        onSubmit={async (v) => {
+          if (!v.kupujici || !v.cena) return false;
+          const d = (v.datum as string) ?? dnes();
+          await upravit("byty", b.id, { faze: "prodano", faze_od: d, prodejni_cena: v.cena as number, datum_prodeje: d });
+          const r = await vlozit("byty", {
+            adresa: b.adresa, mesto: b.mesto, dispozice: b.dispozice, nazev: b.nazev, faze: "koupeno", faze_od: d,
+            financovani: "klient", klient_id: v.kupujici as string, kupce_nasla_firma: false, kupni_cena: v.cena as number,
+            datum_koupe: d, predpokladana_cena: null, stitky: b.stitky, poznamky: `Koupeno od klienta ${klient ? jmenoKlienta(klient) : ""}.`,
+          });
+          if (r) { toast.success("Byt převeden na nového klienta"); nav(`/byty/${r.id}`); }
+          return !!r;
+        }} />
+
+      <Potvrdit open={del} onOpenChange={setDel} title="Smazat byt?" text="Smažou se i náklady a přiřazení investorů k tomuto bytu. Nejde vrátit."
+        onConfirm={async () => { if (await smazat("byty", b.id)) nav("/byty"); }} />
+    </div>
+  );
+}

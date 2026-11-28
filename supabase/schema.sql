@@ -1,0 +1,119 @@
+-- Stádo – databázové schéma pro Supabase.
+-- Spusť jednou v Supabase → SQL Editor → New query → vložit → Run.
+-- Přístup má jen přihlášený uživatel (účet založíš v Authentication → Users → Add user).
+
+create extension if not exists pgcrypto;
+
+create table if not exists investori (
+  id uuid primary key default gen_random_uuid(),
+  je_firma boolean not null default false,
+  typ text not null default 'fo' check (typ in ('fo','po')),
+  titul text,
+  jmeno text not null default '',
+  prijmeni text not null default '',
+  nazev_firmy text,
+  ico text,
+  dic text,
+  rodne_cislo text,
+  datum_narozeni date,
+  cislo_op text,
+  ulice text,
+  mesto text,
+  psc text,
+  email text,
+  telefon text,
+  cislo_uctu text,
+  cislo_smlouvy text,
+  datum_smlouvy date,
+  ocekavany_vynos numeric,
+  delka_mesice int not null default 24,
+  ucel text not null default 'oboje' check (ucel in ('byt','reko','oboje')),
+  faze text not null default 'novy',
+  stitky text[] not null default '{}',
+  poznamky text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists pohyby (
+  id uuid primary key default gen_random_uuid(),
+  investor_id uuid not null references investori(id) on delete cascade,
+  datum date not null default current_date,
+  typ text not null check (typ in ('vklad','vyber','vyplata')),
+  castka numeric not null check (castka >= 0),
+  poznamka text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists klienti (
+  id uuid primary key default gen_random_uuid(),
+  jmeno text not null default '',
+  prijmeni text not null default '',
+  rodne_cislo text,
+  datum_narozeni date,
+  ulice text,
+  mesto text,
+  psc text,
+  email text,
+  telefon text,
+  banka text,
+  vyse_uveru numeric,
+  datum_schvaleni date,
+  faze text not null default 'novy',
+  stitky text[] not null default '{}',
+  poznamky text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists byty (
+  id uuid primary key default gen_random_uuid(),
+  nazev text,
+  adresa text,
+  mesto text,
+  dispozice text,
+  faze text not null default 'hledani',
+  faze_od date default current_date,
+  financovani text not null default 'investori' check (financovani in ('investori','klient')),
+  klient_id uuid references klienti(id) on delete set null,
+  kupce_nasla_firma boolean not null default false,
+  kupni_cena numeric,
+  ostatni_naklady numeric,
+  rozpocet_reko numeric,
+  predpokladana_cena numeric,
+  prodejni_cena numeric,
+  datum_koupe date,
+  datum_prodeje date,
+  stitky text[] not null default '{}',
+  poznamky text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists naklady (
+  id uuid primary key default gen_random_uuid(),
+  byt_id uuid not null references byty(id) on delete cascade,
+  popis text not null default '',
+  castka numeric not null,
+  datum date,
+  dodavatel text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists alokace (
+  id uuid primary key default gen_random_uuid(),
+  byt_id uuid not null references byty(id) on delete cascade,
+  investor_id uuid not null references investori(id) on delete cascade,
+  castka numeric not null check (castka > 0),
+  ucel text not null default 'byt' check (ucel in ('byt','reko')),
+  datum date default current_date,
+  created_at timestamptz not null default now()
+);
+
+-- Bezpečnost: bez přihlášení nikdo nic nevidí.
+do $$
+declare t text;
+begin
+  foreach t in array array['investori','pohyby','klienti','byty','naklady','alokace'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists "prihlaseny" on %I', t);
+    execute format('create policy "prihlaseny" on %I for all to authenticated using (true) with check (true)', t);
+  end loop;
+end $$;

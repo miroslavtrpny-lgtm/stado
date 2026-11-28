@@ -1,0 +1,167 @@
+// Datový model aplikace Stádo. Názvy polí = názvy sloupců v Supabase (supabase/schema.sql).
+
+export type Ucel = "byt" | "reko" | "oboje";
+
+export type InvestorFaze = "novy" | "ceka" | "sporime" | "investovano" | "rozhodnuti" | "ukonceno";
+
+export interface Investor {
+  id: string;
+  je_firma: boolean; // vlastní kapitál firmy, počítá se stejně jako investor
+  typ: "fo" | "po"; // fyzická / právnická osoba
+  titul: string | null;
+  jmeno: string;
+  prijmeni: string;
+  nazev_firmy: string | null;
+  ico: string | null;
+  dic: string | null;
+  rodne_cislo: string | null;
+  datum_narozeni: string | null;
+  cislo_op: string | null;
+  ulice: string | null;
+  mesto: string | null;
+  psc: string | null;
+  email: string | null;
+  telefon: string | null;
+  cislo_uctu: string | null;
+  cislo_smlouvy: string | null;
+  datum_smlouvy: string | null;
+  ocekavany_vynos: number | null; // % p.a. dle smlouvy (předpoklad, např. 20)
+  delka_mesice: number; // délka investičního období (standardně 24)
+  ucel: Ucel; // na co smí jít jeho peníze
+  faze: InvestorFaze;
+  stitky: string[];
+  poznamky: string | null;
+  created_at: string;
+}
+
+export type PohybTyp = "vklad" | "vyber" | "vyplata";
+
+export interface Pohyb {
+  id: string;
+  investor_id: string;
+  datum: string;
+  typ: PohybTyp; // vklad kapitálu / výběr kapitálu / výplata dividend
+  castka: number;
+  poznamka: string | null;
+  created_at: string;
+}
+
+export type BytFaze = "hledani" | "sporime" | "rezervace" | "koupeno" | "rekonstrukce" | "prodej" | "prodano";
+
+export interface Byt {
+  id: string;
+  nazev: string | null;
+  adresa: string | null;
+  mesto: string | null;
+  dispozice: string | null;
+  faze: BytFaze;
+  faze_od: string | null; // od kdy je v aktuální fázi
+  financovani: "investori" | "klient";
+  klient_id: string | null;
+  kupce_nasla_firma: boolean; // u klientských flipů: 35 % místo 25 %
+  kupni_cena: number | null;
+  ostatni_naklady: number | null; // daň, provize, notář, poplatky
+  rozpocet_reko: number | null;
+  predpokladana_cena: number | null;
+  prodejni_cena: number | null;
+  datum_koupe: string | null;
+  datum_prodeje: string | null;
+  stitky: string[];
+  poznamky: string | null;
+  created_at: string;
+}
+
+export interface Naklad {
+  id: string;
+  byt_id: string;
+  popis: string;
+  castka: number;
+  datum: string | null;
+  dodavatel: string | null;
+  created_at: string;
+}
+
+export interface Alokace {
+  id: string;
+  byt_id: string;
+  investor_id: string;
+  castka: number;
+  ucel: "byt" | "reko";
+  datum: string | null;
+  created_at: string;
+}
+
+export type KlientFaze = "novy" | "vyrizuje_uver" | "uver_schvalen" | "hleda_byt" | "flipuje" | "hotovo";
+
+export interface Klient {
+  id: string;
+  jmeno: string;
+  prijmeni: string;
+  rodne_cislo: string | null;
+  datum_narozeni: string | null;
+  ulice: string | null;
+  mesto: string | null;
+  psc: string | null;
+  email: string | null;
+  telefon: string | null;
+  banka: string | null;
+  vyse_uveru: number | null;
+  datum_schvaleni: string | null;
+  faze: KlientFaze;
+  stitky: string[];
+  poznamky: string | null;
+  created_at: string;
+}
+
+export interface DB {
+  investori: Investor[];
+  pohyby: Pohyb[];
+  byty: Byt[];
+  naklady: Naklad[];
+  alokace: Alokace[];
+  klienti: Klient[];
+}
+
+export type Tabulka = keyof DB;
+
+export const BYT_FAZE: { id: BytFaze; nazev: string; barva: string }[] = [
+  { id: "hledani", nazev: "Hledá se byt", barva: "#64748b" },
+  { id: "sporime", nazev: "Šetříme na byt", barva: "#a16207" },
+  { id: "rezervace", nazev: "Rezervováno", barva: "#7c3aed" },
+  { id: "koupeno", nazev: "Koupeno", barva: "#2563eb" },
+  { id: "rekonstrukce", nazev: "Rekonstrukce", barva: "#ea580c" },
+  { id: "prodej", nazev: "V prodeji", barva: "#0891b2" },
+  { id: "prodano", nazev: "Prodáno", barva: "#16a34a" },
+];
+
+export const INVESTOR_FAZE: { id: InvestorFaze; nazev: string; barva: string }[] = [
+  { id: "novy", nazev: "Nový / jednáme", barva: "#64748b" },
+  { id: "ceka", nazev: "Čeká na byt", barva: "#a16207" },
+  { id: "sporime", nazev: "Šetříme na byt", barva: "#7c3aed" },
+  { id: "investovano", nazev: "Investováno", barva: "#2563eb" },
+  { id: "rozhodnuti", nazev: "Konec období – rozhodnutí", barva: "#ea580c" },
+  { id: "ukonceno", nazev: "Ukončeno", barva: "#16a34a" },
+];
+
+export const KLIENT_FAZE: { id: KlientFaze; nazev: string; barva: string }[] = [
+  { id: "novy", nazev: "Nový zájemce", barva: "#64748b" },
+  { id: "vyrizuje_uver", nazev: "Vyřizuje se úvěr", barva: "#a16207" },
+  { id: "uver_schvalen", nazev: "Úvěr schválen", barva: "#7c3aed" },
+  { id: "hleda_byt", nazev: "Hledáme mu byt", barva: "#2563eb" },
+  { id: "flipuje", nazev: "Flipuje", barva: "#ea580c" },
+  { id: "hotovo", nazev: "Hotovo", barva: "#16a34a" },
+];
+
+export const UCEL_NAZEV: Record<Ucel, string> = {
+  byt: "Jen na byt",
+  reko: "Jen na rekonstrukci",
+  oboje: "Byt i rekonstrukce",
+};
+
+export const STITEK_BARVY = ["#2563eb", "#16a34a", "#ea580c", "#7c3aed", "#db2777", "#0891b2", "#a16207", "#dc2626"];
+
+export function barvaStitku(text: string): string {
+  let h = 0;
+  for (const ch of text.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return STITEK_BARVY[h % STITEK_BARVY.length];
+}

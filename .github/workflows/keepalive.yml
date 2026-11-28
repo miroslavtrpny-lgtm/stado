@@ -1,0 +1,19 @@
+# Supabase zadarmo uspí projekt po 7 dňoch bez aktivity. Toto ho každé 3 dni „zobudí“ (nič nečíta, dáta chráni RLS).
+name: Supabase keepalive
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ]; then echo "Supabase ešte nie je nastavený"; exit 0; fi
+          curl -fsS "$URL/rest/v1/byty?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -o /dev/null -w "HTTP %{http_code}\n"
