@@ -1,0 +1,71 @@
+// Text pro Claude (vloží se do claude.ai / aplikace Claude – platí to stávající předplatné).
+// Posílá jen jména a čísla. NIKDY rodná čísla, adresy, účty, telefony ani e-maily.
+import { bytFinancovani, bytNaklady, bytZisk, dnes, doporuceni, investorStav, jeAktivni, jmenoInvestora, jmenoKlienta, klientStav, klientskyFlip, nazevBytu } from "./calc";
+import { BYT_FAZE, INVESTOR_FAZE, UCEL_NAZEV, type DB } from "./types";
+
+const k = (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString("cs-CZ") + " Kč");
+const p = (n: number | null | undefined) => (n == null ? "–" : (n * 100).toLocaleString("cs-CZ", { maximumFractionDigits: 1 }) + " %");
+
+export const OTAZKY = [
+  { id: "volne", text: "Co mám teď udělat s volnými penězi investorů? Navrhni konkrétně, koho dát do kterého bytu a kolik." },
+  { id: "plan", text: "Udělej mi plán na příští měsíc: co je nejdůležitější, co hlídat a co odložit." },
+  { id: "klienti", text: "Jak nejlépe využít volné úvěry úvěrových klientů? Který byt by měl koupit kdo." },
+  { id: "rizika", text: "Zhodnoť portfolio: kde vidíš rizika (koncentrace, končící období, dlouhé prodeje, přetažené rekonstrukce) a co s tím." },
+  { id: "konec", text: "Kterým investorům končí období a co jim mám navrhnout (pokračovat / vyplatit)? Napiš i krátkou zprávu, kterou jim můžu poslat." },
+] as const;
+
+export function textProClaude(db: DB, otazka: string, bytId?: string): string {
+  const d = dnes();
+  const radky: string[] = [];
+  radky.push(
+    "Jsem správce kapitálu investorů. Flipujeme byty v severních Čechách (Ústí, Most, Litvínov, Krupka, Varnsdorf…).",
+    "Pravidla:",
+    "- Investoři posílají peníze firmě jako zápůjčku do společného poolu. Období je zpravidla 24 měsíců, ve smlouvě je předpokládaný roční výnos (cca 20 %).",
+    "- Zisk z prodaného bytu se investorovi reinvestuje do poolu, vyplácí se na konci období. Pak buď pokračuje, nebo si vše vybere.",
+    "- Podíl na zisku bytu = jeho částka v bytě ÷ všechny peníze v bytě. Vlastní peníze firmy se počítají stejně jako investor.",
+    "- Investor může mít peníze „jen na byt“, „jen na rekonstrukci“ nebo „na obojí“.",
+    "- Investora, kterému období končí do 150 dní, už do nového bytu nedávám (flip trvá cca půl roku).",
+    "- Úvěroví klienti flipují s námi na vlastní hypotéku; bereme si 25 % ze zisku, 35 % když kupce najdeme my. Byt jednoho klienta lze prodat jinému klientovi s volným úvěrem.",
+    `Dnešní datum: ${d}.`,
+    "",
+    "INVESTOŘI (jméno | fáze | účel peněz | kapitál v poolu | volné | v bytech | konec období | výnos dle smlouvy → skutečný p.a.):",
+  );
+  for (const i of db.investori) {
+    const s = investorStav(i, db, d);
+    const faze = INVESTOR_FAZE.find((f) => f.id === i.faze)?.nazev ?? i.faze;
+    radky.push(`- ${jmenoInvestora(i)}${i.je_firma ? " (VLASTNÍ KAPITÁL FIRMY)" : ""} | ${faze} | ${UCEL_NAZEV[i.ucel]} | ${k(s.kapital)} | ${k(s.volne)} | ${k(s.alokovano)} | ${i.je_firma ? "–" : `${s.konec ?? "?"}${s.dnyDoKonce != null ? ` (za ${s.dnyDoKonce} dní)` : ""}`} | ${i.ocekavany_vynos ?? "–"} % → ${p(s.vynosPa)}${i.poznamky ? ` | pozn.: ${i.poznamky.replace(/\s+/g, " ").slice(0, 120)}` : ""}`);
+  }
+  if (!db.investori.length) radky.push("- (zatím žádní)");
+
+  radky.push("", "BYTY (název | fáze | financování | kupní cena | náklady celkem vč. reko | rozpočet reko | pokryto | předpokl./skutečná prodejní | zisk | podíly):");
+  for (const b of db.byty) {
+    const n = bytNaklady(b, db);
+    const f = bytFinancovani(b, db);
+    const z = bytZisk(b, db);
+    const faze = BYT_FAZE.find((x) => x.id === b.faze)?.nazev ?? b.faze;
+    const podily = [...f.poInvestorech.entries()].map(([id, c]) => {
+      const inv = db.investori.find((x) => x.id === id);
+      return `${inv ? jmenoInvestora(inv) : "?"} ${k(c)}`;
+    }).join(", ");
+    const klient = b.klient_id ? db.klienti.find((x) => x.id === b.klient_id) : null;
+    const fin = b.financovani === "klient" ? `úvěrový klient ${klient ? jmenoKlienta(klient) : "?"} (poplatek ${b.kupce_nasla_firma ? 35 : 25} %${klientskyFlip(b, db).poplatek != null ? ` ≈ ${k(klientskyFlip(b, db).poplatek)}` : ""})` : "investoři";
+    radky.push(`- ${nazevBytu(b)}${b.dispozice ? ` (${b.dispozice})` : ""}${b.id === bytId ? " ← TENTO BYT ŘEŠÍM" : ""} | ${faze}${b.faze_od ? ` od ${b.faze_od}` : ""} | ${fin} | ${k(b.kupni_cena)} | ${k(n.celkem)} | ${k(b.rozpocet_reko)} | ${b.financovani === "investori" ? `${k(f.celkem)}${n.celkem - f.celkem > 1000 ? ` (CHYBÍ ${k(n.celkem - f.celkem)})` : ""}` : "–"} | ${k(b.prodejni_cena ?? b.predpokladana_cena)} | ${z.zisk == null ? "–" : `${z.odhad ? "≈ " : ""}${k(z.zisk)}`} | ${podily || "–"}`);
+  }
+  if (!db.byty.length) radky.push("- (zatím žádné)");
+
+  radky.push("", "ÚVĚROVÍ KLIENTI (jméno | úvěr | využito | zbývá | rozjeté byty):");
+  for (const c of db.klienti) {
+    const s = klientStav(c, db);
+    radky.push(`- ${jmenoKlienta(c)} | ${k(s.vyse)} | ${k(s.vyuzito)} | ${k(s.zbyva)} | ${s.byty.filter(jeAktivni).map(nazevBytu).join(", ") || "žádné"}`);
+  }
+  if (!db.klienti.length) radky.push("- (zatím žádní)");
+
+  const dop = doporuceni(db, d);
+  if (dop.length) {
+    radky.push("", "UPOZORNĚNÍ, KTERÁ UŽ HLÁSÍ MOJE APLIKACE:");
+    for (const x of dop) radky.push(`- [${x.uroven}] ${x.titulek}: ${x.text}`);
+  }
+
+  radky.push("", `OTÁZKA: ${otazka}`, "", "Odpověz stručně a konkrétně (jména, částky, pořadí kroků). Pokud ti něco v datech chybí nebo nesedí, řekni to.");
+  return radky.join("\n");
+}

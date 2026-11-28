@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FormDialog } from "@/components/FormDialog";
 import { bytFields, nakladFields, ocistit } from "@/components/forms";
 import { AlokaceDialog } from "@/components/AlokaceDialog";
+import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
 import { cn } from "@/lib/utils";
 
 export default function BytDetail() {
@@ -203,7 +204,8 @@ export default function BytDetail() {
           {(navrhVysledek.chybiByt > 0 || navrhVysledek.chybiReko > 0) && potrebaByt + potrebaReko > 0 && (
             <p className="text-sm text-warn">Ani tak nestačí: chybí {kc(navrhVysledek.chybiByt + navrhVysledek.chybiReko)}. Zvaž nového investora nebo úvěrového klienta.</p>
           )}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:justify-between">
+            <ZeptejSeClauda bytId={b.id} label="Zeptat se Clauda" vychoziOtazka={`Kdo by měl financovat byt ${nazevBytu(b)}? Potřebuji ${kc(potrebaByt)} na koupi${potrebaReko ? ` a ${kc(potrebaReko)} na rekonstrukci` : ""}. Porovnej s návrhem aplikace a doporuč konkrétní rozdělení.`} />
             <Button variant="outline" onClick={() => setNavrh(false)}>Zavřít</Button>
             <Button disabled={!navrhVysledek.radky.length} onClick={pouzitNavrh}>Přiřadit podle návrhu</Button>
           </DialogFooter>

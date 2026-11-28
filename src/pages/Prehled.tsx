@@ -8,6 +8,7 @@ import { BYT_FAZE } from "@/lib/types";
 import { datum, kc, kcKratce, pct } from "@/lib/format";
 import { PageHeader, Panel, Prazdne, Stat } from "@/components/common";
 import { cn } from "@/lib/utils";
+import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
 
 const tip = {
   contentStyle: { background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12, color: "var(--popover-foreground)" },
@@ -67,6 +68,7 @@ export default function Prehled() {
       <section className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold">Co dělat teď</h2>
+          <div className="order-last w-full sm:order-none sm:ml-auto sm:w-auto"><ZeptejSeClauda /></div>
           {(["akce", "pozor", "tip"] as const).map((u) => pocty[u] > 0 && (
             <span key={u} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: `color-mix(in oklab, ${UROVEN[u].barva} 14%, transparent)`, color: UROVEN[u].barva }}>
               {pocty[u]}× {UROVEN[u].nazev}
