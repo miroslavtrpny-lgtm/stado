@@ -127,3 +127,6 @@ revoke all on investori, pohyby, klienti, byty, naklady, alokace from anon;
 create or replace function public.ping() returns int language sql stable as $$ select 1 $$;
 revoke all on function public.ping() from public;
 grant execute on function public.ping() to anon, authenticated;
+
+-- v1.1: vzhled koně v Dostizích
+alter table investori add column if not exists kun text;

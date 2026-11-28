@@ -31,6 +31,7 @@ export interface Investor {
   faze: InvestorFaze;
   stitky: string[];
   poznamky: string | null;
+  kun?: string | null; // vzhled koně v Dostizích
   created_at: string;
 }
 

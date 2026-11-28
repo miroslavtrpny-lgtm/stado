@@ -1,151 +1,267 @@
-// Dostihy: investoři závodí jako koně podle zvoleného ukazatele.
+// Dostihy: investoři závodí jako koně na 3D dostihové dráze. Každý může mít svého koně (zlatý, diamantový…).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Flag, RotateCcw, Trophy } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { investorStav, jmenoInvestora, type InvestorStav } from "@/lib/calc";
+import type { Investor } from "@/lib/types";
 import { kc, kcKratce, pct } from "@/lib/format";
 import { PageHeader, Prazdne } from "@/components/common";
+import { Kun, SKINY, skinPro } from "@/components/Kun";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 type Metrika = "ziskCelkem" | "zisk" | "vynos" | "roi" | "kapital" | "vklady";
 
-const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: InvestorStav) => number | null; format: (n: number) => string }> = {
+const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: InvestorStav) => number | null; format: (n: number) => string; procenta?: boolean }> = {
   ziskCelkem: { nazev: "Zisk vč. rozjetých bytů", popis: "skutečný zisk + odhad z bytů, které ještě běží", hodnota: (s) => s.realizovanyZisk + s.ocekavanyZisk, format: kc },
   zisk: { nazev: "Skutečný zisk", popis: "jen z prodaných bytů", hodnota: (s) => s.realizovanyZisk, format: kc },
-  vynos: { nazev: "Výnos p.a.", popis: "skutečný roční výnos (po 3 měsících od začátku)", hodnota: (s) => s.vynosPa, format: (n) => pct(n) },
-  roi: { nazev: "ROI celkem", popis: "zisk ÷ vklady", hodnota: (s) => s.roi, format: (n) => pct(n) },
+  vynos: { nazev: "Výnos p.a.", popis: "skutečný roční výnos (po 3 měsících od začátku)", hodnota: (s) => s.vynosPa, format: (n) => pct(n), procenta: true },
+  roi: { nazev: "ROI celkem", popis: "zisk ÷ vklady", hodnota: (s) => s.roi, format: (n) => pct(n), procenta: true },
   kapital: { nazev: "Kapitál v poolu", popis: "vklady + reinvestovaný zisk", hodnota: (s) => s.kapital, format: kc },
   vklady: { nazev: "Vloženo", popis: "kolik kdo poslal", hodnota: (s) => s.vklady, format: kc },
 };
 
-const BARVY = ["#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#ea580c", "#4f46e5"];
+const DRESY = ["#e11d48", "#2563eb", "#16a34a", "#f59e0b", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#ea580c", "#4f46e5", "#0f766e", "#be123c"];
 const MEDAILE = ["🥇", "🥈", "🥉"];
+const NAKLON = 54; // úhel kamery (stupně)
+const DOBA = 3200; // délka závodu v ms
 
 export default function Dostihy() {
-  const { db, nacita } = useStore();
+  const { db, nacita, upravit } = useStore();
   const [metrika, setMetrika] = useState<Metrika>("ziskCelkem");
   const [sFirmou, setSFirmou] = useState(false);
-  const [start, setStart] = useState(0); // přepnutím se závod spustí znovu
-  const [bezi, setBezi] = useState(false);
+  const [start, setStart] = useState(0);
+  const [faze, setFaze] = useState<"start" | "bezi" | "cil">("start");
+  const [vyber, setVyber] = useState<Investor | null>(null);
+  const [uzky, setUzky] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
+
+  useEffect(() => {
+    const f = () => setUzky(window.innerWidth < 640);
+    window.addEventListener("resize", f);
+    return () => window.removeEventListener("resize", f);
+  }, []);
 
   const m = METRIKY[metrika];
-  const zavodnici = useMemo(() => {
-    return db.investori
-      .filter((i) => i.faze !== "ukonceno" && (sFirmou || !i.je_firma))
-      .map((i) => {
-        const s = investorStav(i, db);
-        return { i, s, h: m.hodnota(s) };
-      })
-      .sort((a, b) => (b.h ?? -Infinity) - (a.h ?? -Infinity));
-  }, [db, m, sFirmou]);
+  const zavodnici = useMemo(() => db.investori
+    .filter((i) => i.faze !== "ukonceno" && (sFirmou || !i.je_firma))
+    .map((i, idx) => {
+      const s = investorStav(i, db);
+      return { i, s, h: m.hodnota(s), dres: DRESY[idx % DRESY.length], skin: skinPro(i.id, i.kun) };
+    })
+    .sort((a, b) => (b.h ?? -Infinity) - (a.h ?? -Infinity)), [db, m, sFirmou]);
 
+  // dráhy podle pořadí v evidenci (ať kůň neskáče mezi dráhami při změně ukazatele)
+  const drahy = useMemo(() => [...zavodnici].sort((a, b) => a.i.created_at.localeCompare(b.i.created_at)), [zavodnici]);
   const max = Math.max(0, ...zavodnici.map((z) => z.h ?? 0));
 
   useEffect(() => {
-    setBezi(false);
-    const t = requestAnimationFrame(() => requestAnimationFrame(() => setBezi(true)));
-    return () => cancelAnimationFrame(t);
-  }, [metrika, sFirmou, start, db]);
+    setFaze("start");
+    let t2 = 0;
+    const t1 = window.setTimeout(() => {
+      setFaze("bezi");
+      t2 = window.setTimeout(() => setFaze("cil"), DOBA);
+    }, 350);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [metrika, sFirmou, start, zavodnici.length]);
 
   if (nacita) return null;
 
-  const pozice = (h: number | null) => (!bezi || h == null || h <= 0 || max <= 0 ? 0 : (h / max) * 100);
+  const L = uzky ? 46 : 62; // šířka jedné dráhy na zemi
+  const okraj = uzky ? 16 : 22;
+  const vyskaPlochy = drahy.length * L + 2 * okraj;
+  const velikostKone = uzky ? 64 : 92;
+  const vyskaSceny = Math.round(vyskaPlochy * Math.cos((NAKLON * Math.PI) / 180) + (uzky ? 120 : 150));
+  const START = 15;
+  const CIL = 91;
+  const xPozice = (h: number | null) => {
+    if (faze === "start" || h == null || h <= 0 || max <= 0) return START;
+    return START + (h / max) * (CIL - START);
+  };
+  const poradi = new Map(zavodnici.map((z, idx) => [z.i.id, idx]));
 
   return (
     <div className="space-y-6">
       <style>{`
-        @keyframes cval { 0%,100% { transform: translateY(0) scaleX(-1) } 50% { transform: translateY(-3px) scaleX(-1) } }
-        .kun { display:inline-block; transform: scaleX(-1); }
-        .kun.bezi { animation: cval .28s ease-in-out 10; }
-        .draha { transition: left 2.6s cubic-bezier(.2,.7,.25,1); }
-        .cil { background-image: repeating-conic-gradient(var(--foreground) 0 25%, transparent 0 50%); background-size: 8px 8px; opacity: .55; }
+        @keyframes prach { 0%{opacity:.7;transform:translate(0,0) scale(.4)} 100%{opacity:0;transform:translate(-26px,-10px) scale(1.4)} }
+        @keyframes vlajka { 0%,100%{transform:skewY(0)} 50%{transform:skewY(-8deg)} }
+        @keyframes dav { 0%,100%{background-position:0 0} 50%{background-position:0 -2px} }
+        .prach span{position:absolute;bottom:2px;width:10px;height:10px;border-radius:50%;background:#d6b48a;animation:prach .6s linear infinite}
+        .dav{animation:dav .5s steps(2) infinite}
       `}</style>
 
-      <PageHeader title="Dostihy" sub="Kdo z investorů vede? Koně běží podle zvoleného ukazatele, vítěz je v cíli.">
+      <PageHeader title="Dostihy" sub="Kdo z investorů vede? Klikni na koně v tabulce a vyber mu vzhled.">
         <Button variant="outline" onClick={() => setStart((x) => x + 1)}><RotateCcw className="size-4" /> Znovu odstartovat</Button>
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">
         <Select value={metrika} onValueChange={(v) => setMetrika(v as Metrika)}>
           <SelectTrigger className="w-60"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {Object.entries(METRIKY).map(([k, v]) => <SelectItem key={k} value={k}>{v.nazev}</SelectItem>)}
-          </SelectContent>
+          <SelectContent>{Object.entries(METRIKY).map(([k, v]) => <SelectItem key={k} value={k}>{v.nazev}</SelectItem>)}</SelectContent>
         </Select>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <Switch checked={sFirmou} onCheckedChange={setSFirmou} /> Závodí i firma
-        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sFirmou} onCheckedChange={setSFirmou} /> Závodí i firma</label>
         <span className="text-xs text-muted-foreground">{m.popis}</span>
       </div>
 
       {zavodnici.length === 0 ? <Prazdne>Zatím nikdo nezávodí – přidej investory.</Prazdne> : (
         <>
-          {/* stupně vítězů */}
-          <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
-            {[1, 0, 2].map((idx) => {
-              const z = zavodnici[idx];
-              if (!z) return <div key={idx} />;
-              const vyska = idx === 0 ? "h-28 sm:h-32" : idx === 1 ? "h-20 sm:h-24" : "h-14 sm:h-16";
-              return (
-                <Link key={z.i.id} to={`/investori/${z.i.id}`} className="flex flex-col items-center text-center">
-                  <div className="text-2xl sm:text-3xl">{MEDAILE[idx]}</div>
-                  <div className="mt-1 line-clamp-1 text-sm font-semibold">{jmenoInvestora(z.i)}</div>
-                  <div className="num text-xs text-muted-foreground">{z.h == null ? "–" : m.format(z.h)}</div>
-                  <div className={cn("mt-2 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-2 text-lg font-bold text-muted-foreground", vyska, idx === 0 ? "bg-accent" : "bg-card")}>{idx + 1}.</div>
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* závodní dráha */}
-          <div className="overflow-hidden rounded-xl border bg-card">
-            <div className="flex items-center justify-between border-b px-4 py-2 text-xs text-muted-foreground">
-              <span>START</span>
-              <span className="flex items-center gap-1"><Flag className="size-3.5" /> CÍL</span>
+          {/* ======== 3D SCÉNA ======== */}
+          <div className="relative -mx-4 overflow-hidden select-none sm:mx-0 sm:rounded-2xl sm:border" style={{ height: vyskaSceny, background: "linear-gradient(#5fb4f0 0%, #a9dcfb 22%, #dff3ff 34%)" }}>
+            {/* mraky */}
+            <div className="absolute left-[8%] top-3 h-5 w-20 rounded-full bg-white/80 blur-[1px]" />
+            <div className="absolute left-[55%] top-6 h-4 w-28 rounded-full bg-white/70 blur-[1px]" />
+            {/* tribuna */}
+            <div className="absolute inset-x-0" style={{ top: uzky ? 28 : 34, height: uzky ? 56 : 70 }}>
+              <div className="absolute inset-x-[4%] top-0 h-3 rounded-t-md" style={{ background: "linear-gradient(#7f1d1d,#991b1b)" }} />
+              <div className="absolute inset-x-[4%] top-3 h-1.5" style={{ background: "repeating-linear-gradient(90deg,#fff 0 14px,#b91c1c 14px 28px)" }} />
+              <div className="dav absolute inset-x-[4%] bottom-0 top-[18px]" style={{
+                backgroundColor: "#334155",
+                backgroundImage: "radial-gradient(circle at 3px 3px,#fca5a5 2px,transparent 2.5px),radial-gradient(circle at 9px 6px,#fde68a 2px,transparent 2.5px),radial-gradient(circle at 6px 10px,#93c5fd 2px,transparent 2.5px),radial-gradient(circle at 12px 2px,#f5f5f4 2px,transparent 2.5px)",
+                backgroundSize: "14px 13px",
+              }} />
+              {[12, 38, 64, 88].map((x) => (
+                <div key={x} className="absolute -top-5" style={{ left: `${x}%` }}>
+                  <div className="h-6 w-0.5 bg-slate-600" />
+                  <div className="absolute left-0.5 top-0 h-3 w-5 origin-left" style={{ background: DRESY[x % DRESY.length], animation: "vlajka 1.2s ease-in-out infinite" }} />
+                </div>
+              ))}
             </div>
-            <ol>
-              {zavodnici.map((z, idx) => {
-                const barva = BARVY[idx % BARVY.length];
-                const p = pozice(z.h);
-                return (
-                  <li key={z.i.id} className="relative border-b last:border-b-0" style={{ background: idx % 2 ? "transparent" : "color-mix(in oklab, var(--muted) 45%, transparent)" }}>
-                    <div className="flex items-center gap-3 px-3 pt-2 text-sm">
-                      <span className="num w-6 shrink-0 text-center font-bold" style={{ color: barva }}>{idx + 1}.</span>
-                      <Link to={`/investori/${z.i.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{jmenoInvestora(z.i)}</Link>
-                      <span className="num shrink-0 font-semibold">{z.h == null ? <span className="text-muted-foreground">zatím bez dat</span> : m.format(z.h)}</span>
-                    </div>
-                    <div className="relative mx-3 mb-2 mt-1 h-12">
-                      {/* dráha */}
-                      <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 border-t border-dashed" />
-                      <div className="cil absolute inset-y-0 right-0 w-2" />
-                      {/* stopa */}
-                      <div className="draha absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full opacity-40" style={{ left: 0, width: `calc(${p}% * 0.9)`, background: barva, transition: "width 2.6s cubic-bezier(.2,.7,.25,1)" }} />
-                      {/* kůň */}
-                      <div className="draha absolute top-1/2 -translate-y-1/2" style={{ left: `calc(${p}% * 0.9)` }}>
-                        <span className={cn("kun text-[40px] leading-none", bezi && "bezi")} role="img" aria-label="kůň">🏇</span>
-                        {idx === 0 && bezi && z.h != null && z.h > 0 && <Trophy className="absolute -right-3 -top-2 size-4 text-warn" />}
-                        <span className="absolute -bottom-0.5 left-1/2 size-2 -translate-x-1/2 rounded-full" style={{ background: barva }} />
+            {/* tráva v dálce */}
+            <div className="absolute inset-x-0" style={{ top: uzky ? 84 : 104, bottom: 0, background: "linear-gradient(#3f8f3a,#2f7a2c)" }} />
+
+            {/* 3D plocha */}
+            <div className="absolute inset-x-0 bottom-0" style={{ height: vyskaPlochy, perspective: uzky ? 700 : 1000, perspectiveOrigin: "50% -30%" }}>
+              <div className="absolute inset-0" style={{ transformStyle: "preserve-3d", transform: `rotateX(${NAKLON}deg)`, transformOrigin: "50% 100%" }}>
+                {/* tráva + pruhy sekání */}
+                <div className="absolute inset-0" style={{ background: "repeating-linear-gradient(90deg,#3a8a35 0 60px,#348030 60px 120px)" }} />
+                {/* hlína */}
+                <div className="absolute inset-x-0" style={{ top: okraj, bottom: okraj, background: "linear-gradient(#b98654,#a87444)", boxShadow: "inset 0 0 30px rgba(0,0,0,.25)" }}>
+                  <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "repeating-linear-gradient(90deg,transparent 0 3px,rgba(0,0,0,.18) 3px 4px)" }} />
+                  {/* čáry drah */}
+                  {drahy.slice(1).map((_, i) => <div key={i} className="absolute inset-x-0 h-px bg-white/35" style={{ top: (i + 1) * L }} />)}
+                  {/* start */}
+                  <div className="absolute inset-y-0 w-1 bg-white/80" style={{ left: `${START}%` }} />
+                  {/* cíl – šachovnice */}
+                  <div className="absolute inset-y-0 w-3" style={{ left: `${CIL}%`, backgroundImage: "repeating-conic-gradient(#111 0 25%,#fff 0 50%)", backgroundSize: "6px 6px" }} />
+                  {/* metry */}
+                  {[30, 50, 70].map((x) => <div key={x} className="absolute inset-y-0 w-px bg-white/20" style={{ left: `${x}%` }} />)}
+                </div>
+                {/* zábradlí (stojí kolmo k zemi) */}
+                {[okraj - 2, vyskaPlochy - okraj + 2].map((y, i) => (
+                  <div key={i} className="absolute inset-x-0 h-4" style={{ top: y - 16, transformOrigin: "50% 100%", transform: "rotateX(-90deg)" }}>
+                    <div className="absolute inset-x-0 top-0 h-1 rounded bg-white shadow" />
+                    <div className="absolute inset-x-0 top-0 bottom-0" style={{ backgroundImage: "repeating-linear-gradient(90deg,#fff 0 2px,transparent 2px 40px)" }} />
+                  </div>
+                ))}
+                {/* cílový sloup */}
+                <div className="absolute" style={{ left: `${CIL}%`, top: okraj - 2, transformOrigin: "0 0", transform: "rotateX(-90deg)" }}>
+                  <div className="absolute bottom-0 left-0 h-16 w-1 bg-white shadow" />
+                  <div className="absolute bottom-14 -left-5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-black text-white shadow">CÍL</div>
+                </div>
+
+                {/* koně */}
+                {drahy.map((z, d) => {
+                  const misto = poradi.get(z.i.id) ?? 0;
+                  const x = xPozice(z.h);
+                  const y = okraj + d * L + L * 0.78;
+                  return (
+                    <div key={z.i.id} className="absolute" style={{
+                      left: `${x}%`, top: y, width: 0, height: 0, transformStyle: "preserve-3d",
+                      transform: `rotateX(-${NAKLON}deg)`, transformOrigin: "0 0",
+                      transition: faze === "start" ? "none" : `left ${DOBA}ms cubic-bezier(.25,.6,.3,1)`,
+                    }}>
+                      <div className="absolute bottom-0 right-0 flex flex-col items-end">
+                        <div className={cn("mb-0.5 max-w-[140px] truncate rounded-full px-1.5 py-px text-[10px] font-bold text-white shadow", faze === "cil" && misto === 0 && "ring-2 ring-yellow-300")} style={{ background: z.dres }}>
+                          {faze === "cil" && misto < 3 ? MEDAILE[misto] + " " : ""}{jmenoInvestora(z.i)}
+                        </div>
+                        <div className="relative">
+                          {faze === "bezi" && <div className="prach absolute -left-1 bottom-0"><span /><span style={{ animationDelay: ".2s", left: 6 }} /><span style={{ animationDelay: ".4s", left: 2 }} /></div>}
+                          <Kun skin={z.skin} dres={z.dres} cislo={d + 1} bezi={faze === "bezi"} velikost={velikostKone} />
+                        </div>
                       </div>
                     </div>
-                  </li>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ======== VÝSLEDKY ======== */}
+          <div className="grid gap-6 lg:grid-cols-5">
+            <div className="grid grid-cols-3 items-end gap-2 lg:col-span-2">
+              {[1, 0, 2].map((idx) => {
+                const z = zavodnici[idx];
+                if (!z) return <div key={idx} />;
+                const vyska = idx === 0 ? "h-24" : idx === 1 ? "h-16" : "h-11";
+                return (
+                  <button key={z.i.id} onClick={() => setVyber(z.i)} className="flex flex-col items-center text-center">
+                    <Kun skin={z.skin} dres={z.dres} velikost={idx === 0 ? 92 : 72} />
+                    <div className="mt-1 line-clamp-1 text-sm font-semibold">{MEDAILE[idx]} {jmenoInvestora(z.i)}</div>
+                    <div className="num text-xs text-muted-foreground">{z.h == null ? "–" : m.format(z.h)}</div>
+                    <div className={cn("mt-2 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-1.5 text-lg font-black", vyska)}
+                      style={{ background: idx === 0 ? "linear-gradient(#fde68a,#f59e0b)" : idx === 1 ? "linear-gradient(#f4f4f5,#a1a1aa)" : "linear-gradient(#f6c99a,#b8692e)", color: "#1f1309" }}>{idx + 1}</div>
+                  </button>
                 );
               })}
+            </div>
+
+            <ol className="divide-y rounded-xl border bg-card lg:col-span-3">
+              {zavodnici.map((z, idx) => (
+                <li key={z.i.id} className="flex items-center gap-3 px-3 py-2">
+                  <span className="num w-6 text-center text-sm font-black" style={{ color: z.dres }}>{idx + 1}.</span>
+                  <button onClick={() => setVyber(z.i)} className="shrink-0 rounded-lg p-0.5 hover:bg-muted" title="Změnit koně">
+                    <Kun skin={z.skin} dres={z.dres} velikost={52} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <Link to={`/investori/${z.i.id}`} className="block truncate text-sm font-medium hover:underline">{jmenoInvestora(z.i)}</Link>
+                    <button onClick={() => setVyber(z.i)} className="text-xs text-muted-foreground hover:text-foreground">{z.skin.nazev} kůň · změnit</button>
+                  </div>
+                  <span className="num shrink-0 text-sm font-semibold">{z.h == null ? <span className="font-normal text-muted-foreground">bez dat</span> : m.format(z.h)}</span>
+                </li>
+              ))}
             </ol>
           </div>
 
           {zavodnici.length > 1 && zavodnici[0].h != null && zavodnici[1].h != null && (
             <p className="text-sm text-muted-foreground">
-              Vede <span className="font-semibold text-foreground">{jmenoInvestora(zavodnici[0].i)}</span>
-              {" "}o {metrika === "vynos" || metrika === "roi" ? pct(zavodnici[0].h! - zavodnici[1].h!) : kcKratce(zavodnici[0].h! - zavodnici[1].h!)} před
-              {" "}<span className="font-semibold text-foreground">{jmenoInvestora(zavodnici[1].i)}</span>.
+              Vede <span className="font-semibold text-foreground">{jmenoInvestora(zavodnici[0].i)}</span> o{" "}
+              {m.procenta ? pct(zavodnici[0].h! - zavodnici[1].h!) : kcKratce(zavodnici[0].h! - zavodnici[1].h!)} před{" "}
+              <span className="font-semibold text-foreground">{jmenoInvestora(zavodnici[1].i)}</span>.
             </p>
           )}
         </>
       )}
+
+      {/* výběr koně */}
+      <Dialog open={!!vyber} onOpenChange={(o) => !o && setVyber(null)}>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Kůň pro {vyber ? jmenoInvestora(vyber) : ""}</DialogTitle>
+            <DialogDescription>Vyber vzhled. Uloží se a uvidíš ho při každém závodě.</DialogDescription>
+          </DialogHeader>
+          {vyber && (["legendární", "vzácný", "běžný"] as const).map((v) => (
+            <div key={v}>
+              <div className="mb-2 mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{v === "legendární" ? "✨ Legendární" : v === "vzácný" ? "💎 Vzácní" : "Klasičtí"}</div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {SKINY.filter((s) => s.vzacnost === v).map((s) => {
+                  const aktualni = skinPro(vyber.id, vyber.kun).id === s.id;
+                  return (
+                    <button key={s.id}
+                      onClick={async () => { await upravit("investori", vyber.id, { kun: s.id }); setVyber(null); }}
+                      className={cn("flex flex-col items-center rounded-xl border p-2 transition hover:border-primary", aktualni && "border-primary bg-accent")}>
+                      <Kun skin={s} dres={zavodnici.find((z) => z.i.id === vyber.id)?.dres} velikost={96} bezi />
+                      <span className="mt-1 text-sm font-medium">{s.nazev}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
