@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { barvaStitku } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -17,21 +17,38 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
   );
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "warn" | "bad" }) {
+export function Stat({ label, value, sub, tone, icon: Icon, barva, zvyraznit }: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: "good" | "warn" | "bad";
+  icon?: LucideIcon;
+  barva?: string; // barva ikonky / akcentu
+  zvyraznit?: boolean; // podbarvená karta pro nejdůležitější čísla
+}) {
+  const akcent = barva ?? (tone === "good" ? "var(--good)" : tone === "warn" ? "var(--warn)" : tone === "bad" ? "var(--bad)" : undefined);
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className={cn("num mt-1 whitespace-nowrap text-lg font-semibold sm:text-xl", tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
+    <div className={cn("relative min-w-0 overflow-hidden rounded-xl border bg-card p-3.5 sm:p-4")}
+      style={zvyraznit && akcent ? { background: `color-mix(in oklab, ${akcent} 10%, var(--card))`, borderColor: `color-mix(in oklab, ${akcent} 35%, var(--border))` } : undefined}>
+      <div className="flex items-center gap-2">
+        {Icon && (
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ background: `color-mix(in oklab, ${akcent ?? "var(--primary)"} 16%, transparent)`, color: akcent ?? "var(--primary)" }}>
+            <Icon className="size-4" />
+          </span>
+        )}
+        <div className="min-w-0 text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">{label}</div>
+      </div>
+      <div className={cn("num mt-2 truncate text-lg font-bold sm:text-xl", tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</div>
+      {sub && <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
 export function Panel({ title, action, children, className }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-xl border bg-card", className)}>
+    <section className={cn("min-w-0 rounded-xl border bg-card", className)}>
       {(title || action) && (
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
           <h2 className="text-sm font-semibold">{title}</h2>
           {action}
         </div>

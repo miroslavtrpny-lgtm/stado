@@ -110,3 +110,18 @@ describe("novinky", () => {
     expect(n.some((x) => x.text.includes("chybí pokrýt"))).toBe(true);
   });
 });
+
+describe("doporučení", () => {
+  it("navrhne konkrétní investory na byt, kterému chybí peníze", async () => {
+    const { doporuceni } = await import("./calc");
+    const db = empty();
+    db.investori = [inv("Novak", { datum_smlouvy: "2026-01-01" })];
+    db.pohyby = [vklad("Novak", 800_000, "2026-01-01")];
+    db.byty = [byt("B", { faze: "rezervace", kupni_cena: 600_000 })];
+    const d = doporuceni(db, "2026-03-01");
+    const f = d.find((x) => x.typ === "financovani")!;
+    expect(f.uroven).toBe("akce");
+    expect(f.text).toContain("Novak 600");
+    expect(d.some((x) => x.typ === "volne")).toBe(true);
+  });
+});

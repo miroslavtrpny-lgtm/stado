@@ -75,7 +75,7 @@ export default function Dostihy() {
   const vyskaPlochy = drahy.length * L + 2 * okraj;
   const velikostKone = uzky ? 64 : 92;
   const vyskaSceny = Math.round(vyskaPlochy * Math.cos((NAKLON * Math.PI) / 180) + (uzky ? 120 : 150));
-  const START = 15;
+  const START = uzky ? 22 : 15; // kůň stojí za startovní čarou celý viditelný
   const CIL = 91;
   const xPozice = (h: number | null) => {
     if (faze === "start" || h == null || h <= 0 || max <= 0) return START;
@@ -88,9 +88,7 @@ export default function Dostihy() {
       <style>{`
         @keyframes prach { 0%{opacity:.7;transform:translate(0,0) scale(.4)} 100%{opacity:0;transform:translate(-26px,-10px) scale(1.4)} }
         @keyframes vlajka { 0%,100%{transform:skewY(0)} 50%{transform:skewY(-8deg)} }
-        @keyframes dav { 0%,100%{background-position:0 0} 50%{background-position:0 -2px} }
         .prach span{position:absolute;bottom:2px;width:10px;height:10px;border-radius:50%;background:#d6b48a;animation:prach .6s linear infinite}
-        .dav{animation:dav .5s steps(2) infinite}
       `}</style>
 
       <PageHeader title="Dostihy" sub="Kdo z investorů vede? Klikni na koně v tabulce a vyber mu vzhled.">
@@ -117,7 +115,7 @@ export default function Dostihy() {
             <div className="absolute inset-x-0" style={{ top: uzky ? 28 : 34, height: uzky ? 56 : 70 }}>
               <div className="absolute inset-x-[4%] top-0 h-3 rounded-t-md" style={{ background: "linear-gradient(#7f1d1d,#991b1b)" }} />
               <div className="absolute inset-x-[4%] top-3 h-1.5" style={{ background: "repeating-linear-gradient(90deg,#fff 0 14px,#b91c1c 14px 28px)" }} />
-              <div className="dav absolute inset-x-[4%] bottom-0 top-[18px]" style={{
+              <div className="absolute inset-x-[4%] bottom-0 top-[18px]" style={{
                 backgroundColor: "#334155",
                 backgroundImage: "radial-gradient(circle at 3px 3px,#fca5a5 2px,transparent 2.5px),radial-gradient(circle at 9px 6px,#fde68a 2px,transparent 2.5px),radial-gradient(circle at 6px 10px,#93c5fd 2px,transparent 2.5px),radial-gradient(circle at 12px 2px,#f5f5f4 2px,transparent 2.5px)",
                 backgroundSize: "14px 13px",
@@ -168,20 +166,23 @@ export default function Dostihy() {
                   const x = xPozice(z.h);
                   const y = okraj + d * L + L * 0.78;
                   return (
-                    <div key={z.i.id} className="absolute" style={{
-                      left: `${x}%`, top: y, width: 0, height: 0, transformStyle: "preserve-3d",
-                      transform: `rotateX(-${NAKLON}deg)`, transformOrigin: "0 0",
-                      transition: faze === "start" ? "none" : `left ${DOBA}ms cubic-bezier(.25,.6,.3,1)`,
+                    // pohyb přes transform (běží na grafické kartě, nepřepočítává stránku)
+                    <div key={z.i.id} className="absolute left-0 h-0 w-full" style={{
+                      top: y, transformStyle: "preserve-3d", willChange: "transform",
+                      transform: `translateX(${x}%)`,
+                      transition: faze === "start" ? "none" : `transform ${DOBA}ms cubic-bezier(.25,.6,.3,1)`,
                     }}>
+                    <div className="absolute left-0 top-0 h-0 w-0" style={{ transformStyle: "preserve-3d", transform: `rotateX(-${NAKLON}deg)`, transformOrigin: "0 0" }}>
                       <div className="absolute bottom-0 right-0 flex flex-col items-end">
-                        <div className={cn("mb-0.5 max-w-[140px] truncate rounded-full px-1.5 py-px text-[10px] font-bold text-white shadow", faze === "cil" && misto === 0 && "ring-2 ring-yellow-300")} style={{ background: z.dres }}>
+                        <div className={cn("mb-0.5 max-w-[96px] truncate rounded-full sm:max-w-[150px] px-1.5 py-px text-[10px] font-bold text-white shadow", faze === "cil" && misto === 0 && "ring-2 ring-yellow-300")} style={{ background: z.dres }}>
                           {faze === "cil" && misto < 3 ? MEDAILE[misto] + " " : ""}{jmenoInvestora(z.i)}
                         </div>
                         <div className="relative">
                           {faze === "bezi" && <div className="prach absolute -left-1 bottom-0"><span /><span style={{ animationDelay: ".2s", left: 6 }} /><span style={{ animationDelay: ".4s", left: 2 }} /></div>}
-                          <Kun skin={z.skin} dres={z.dres} cislo={d + 1} bezi={faze === "bezi"} velikost={velikostKone} />
+                          <Kun skin={z.skin} dres={z.dres} cislo={d + 1} bezi={faze === "bezi"} velikost={velikostKone} lehky />
                         </div>
                       </div>
+                    </div>
                     </div>
                   );
                 })}
@@ -199,7 +200,7 @@ export default function Dostihy() {
                 return (
                   <button key={z.i.id} onClick={() => setVyber(z.i)} className="flex flex-col items-center text-center">
                     <Kun skin={z.skin} dres={z.dres} velikost={idx === 0 ? 92 : 72} />
-                    <div className="mt-1 line-clamp-1 text-sm font-semibold">{MEDAILE[idx]} {jmenoInvestora(z.i)}</div>
+                    <div className="mt-1 line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">{MEDAILE[idx]} {jmenoInvestora(z.i)}</div>
                     <div className="num text-xs text-muted-foreground">{z.h == null ? "–" : m.format(z.h)}</div>
                     <div className={cn("mt-2 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-1.5 text-lg font-black", vyska)}
                       style={{ background: idx === 0 ? "linear-gradient(#fde68a,#f59e0b)" : idx === 1 ? "linear-gradient(#f4f4f5,#a1a1aa)" : "linear-gradient(#f6c99a,#b8692e)", color: "#1f1309" }}>{idx + 1}</div>

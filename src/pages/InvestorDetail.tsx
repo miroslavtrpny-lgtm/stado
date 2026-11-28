@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Banknote, Building2, Coins, FileText, Pencil, Percent, Plus, Trash2, TrendingUp, Wallet } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { dnes, investorStav, jmenoInvestora, nazevBytu } from "@/lib/calc";
 import { BYT_FAZE, INVESTOR_FAZE, UCEL_NAZEV, type Investor, type Pohyb } from "@/lib/types";
@@ -44,14 +44,14 @@ export default function InvestorDetail() {
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Kapitál v poolu" value={kc(s.kapital)} sub={`vklady ${kc(s.vklady)}${s.vybery ? ` − výběry ${kc(s.vybery)}` : ""}${s.vyplaty ? ` − výplaty ${kc(s.vyplaty)}` : ""}`} />
-        <Stat label="Volné k použití" value={kc(s.volne)} tone={s.volne > 0 ? "good" : s.volne < 0 ? "bad" : undefined} />
-        <Stat label="V bytech / v reko" value={kc(s.alokovano)} sub={`byty ${kc(s.alokovanoByt)} · reko ${kc(s.alokovanoReko)}`} />
-        <Stat label="Zisk (reinvestovaný)" value={kc(s.realizovanyZisk)} tone="good" sub={`+ očekávaný ${kc(s.ocekavanyZisk)} z rozjetých bytů`} />
-        <Stat label="Výnos p.a." value={pct(s.vynosPa)} sub={inv.ocekavany_vynos != null ? `dle smlouvy ${inv.ocekavany_vynos} % p.a.` : undefined}
+        <Stat icon={Coins} barva="#0f766e" label="Kapitál v poolu" value={kc(s.kapital)} sub={`vklady ${kc(s.vklady)}${s.vybery ? ` − výběry ${kc(s.vybery)}` : ""}${s.vyplaty ? ` − výplaty ${kc(s.vyplaty)}` : ""}`} />
+        <Stat icon={Wallet} zvyraznit label="Volné k použití" value={kc(s.volne)} tone={s.volne > 0 ? "good" : s.volne < 0 ? "bad" : undefined} />
+        <Stat icon={Building2} barva="#2563eb" label="V bytech / v reko" value={kc(s.alokovano)} sub={`byty ${kc(s.alokovanoByt)} · reko ${kc(s.alokovanoReko)}`} />
+        <Stat icon={TrendingUp} zvyraznit label="Zisk (reinvestovaný)" value={kc(s.realizovanyZisk)} tone="good" sub={`+ očekávaný ${kc(s.ocekavanyZisk)} z rozjetých bytů`} />
+        <Stat icon={Percent} label="Výnos p.a." value={pct(s.vynosPa)} sub={inv.ocekavany_vynos != null ? `dle smlouvy ${inv.ocekavany_vynos} % p.a.` : undefined}
           tone={s.vynosPa != null && inv.ocekavany_vynos != null ? (s.vynosPa * 100 >= inv.ocekavany_vynos ? "good" : "warn") : undefined} />
-        <Stat label="ROI celkem" value={pct(s.roi)} sub="zisk ÷ vklady" />
-        <Stat label="K výplatě na konci" value={kc(s.nevyplacenyZisk)} sub={s.vyplaty ? `už vyplaceno ${kc(s.vyplaty)}` : "zatím nic nevyplaceno"} />
+        <Stat icon={TrendingUp} barva="#0891b2" label="ROI celkem" value={pct(s.roi)} sub="zisk ÷ vklady" />
+        <Stat icon={Banknote} barva="#db2777" label="K výplatě na konci" value={kc(s.nevyplacenyZisk)} sub={s.vyplaty ? `už vyplaceno ${kc(s.vyplaty)}` : "zatím nic nevyplaceno"} />
         <div className="rounded-xl border bg-card p-4">
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Investiční období</div>
           <div className="num mt-1 text-sm font-semibold">{datum(s.zacatek)} – {datum(s.konec)}</div>
@@ -62,7 +62,7 @@ export default function InvestorDetail() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         <Panel className="lg:col-span-3" title="Byty, kde má peníze" action={<Button size="sm" variant="outline" onClick={() => setAlok(true)}><Plus className="size-4" /> Přiřadit do bytu</Button>}>
           {s.byty.length === 0 ? <Prazdne>Zatím v žádném bytě.</Prazdne> : (
             <ul className="divide-y">

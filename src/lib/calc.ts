@@ -329,3 +329,114 @@ export function navrhFinancovani(db: DB, potreba: { byt: number; reko: number },
 export function muzeNaUcel(inv: Investor, ucel: Alokace["ucel"]): boolean {
   return inv.ucel === "oboje" || inv.ucel === ucel;
 }
+
+// ---------- Doporučení „Co dělat teď“ (pravidla nad daty, zdarma a okamžitě) ----------
+
+export interface Doporuceni {
+  uroven: "akce" | "pozor" | "tip";
+  typ: "financovani" | "konec" | "volne" | "klient" | "reko" | "prodej" | "data";
+  titulek: string;
+  text: string;
+  odkaz: string;
+  akce: string;
+}
+
+const pocetBytu = (suma: number) => { const n = Math.max(1, Math.floor(suma / 1_100_000)); return `${n} ${n === 1 ? "byt" : n < 5 ? "byty" : "bytů"}`; };
+const kcT = (n: number) => Math.round(n).toLocaleString("cs-CZ") + " Kč";
+
+export function doporuceni(db: DB, ke_dni = dnes()): Doporuceni[] {
+  const out: Doporuceni[] = [];
+  const stavy = db.investori.filter((i) => i.faze !== "ukonceno").map((i) => ({ i, s: investorStav(i, db, ke_dni) }));
+
+  // 1) byty, kterým chybí peníze → konkrétní návrh, kdo je pošle
+  for (const b of db.byty) {
+    if (b.financovani !== "investori" || !["sporime", "rezervace", "koupeno", "rekonstrukce"].includes(b.faze)) continue;
+    const n = bytNaklady(b, db);
+    const f = bytFinancovani(b, db);
+    const potrebaByt = Math.max(0, n.kupni + n.ostatni - f.byt);
+    const potrebaReko = Math.max(0, Math.max(b.rozpocet_reko ?? 0, n.reko) - f.reko);
+    const chybi = potrebaByt + potrebaReko;
+    if (chybi <= 1000) continue;
+    const navrh = navrhFinancovani(db, { byt: potrebaByt, reko: potrebaReko }, ke_dni);
+    const kdo = navrh.radky.slice(0, 3).map((r) => `${jmenoInvestora(r.investor)} ${kcT(r.castka)}`).join(", ");
+    const zbytek = navrh.chybiByt + navrh.chybiReko;
+    out.push({
+      uroven: b.faze === "sporime" ? "pozor" : "akce",
+      typ: "financovani",
+      titulek: `Dofinancuj ${nazevBytu(b)}`,
+      text: `Chybí ${kcT(chybi)}.` + (kdo ? ` Návrh: ${kdo}${navrh.radky.length > 3 ? " a další" : ""}.` : "") + (zbytek > 0 ? ` I tak chybí ${kcT(zbytek)} – nový investor nebo úvěrový klient.` : ""),
+      odkaz: `/byty/${b.id}`,
+      akce: "Přiřadit peníze",
+    });
+  }
+
+  // 2) konec investičního období
+  for (const { i, s } of stavy) {
+    if (i.je_firma || s.dnyDoKonce == null) continue;
+    const jm = jmenoInvestora(i);
+    if (s.dnyDoKonce < 0)
+      out.push({ uroven: "akce", typ: "konec", titulek: `${jm}: období skončilo`, text: `Skončilo před ${-s.dnyDoKonce} dny. Domluv pokračování, nebo výplatu – k výplatě zisk ${kcT(s.nevyplacenyZisk)}, kapitál celkem ${kcT(s.kapital)}.`, odkaz: `/investori/${i.id}`, akce: "Otevřít investora" });
+    else if (s.dnyDoKonce <= 60)
+      out.push({ uroven: "pozor", typ: "konec", titulek: `${jm}: konec období za ${s.dnyDoKonce} dní`, text: `Končí ${fmtDatum(s.konec!)}. Zeptej se, jestli pokračuje. Nevyplacený zisk ${kcT(s.nevyplacenyZisk)}. Do nových bytů už ho nedávám.`, odkaz: `/investori/${i.id}`, akce: "Otevřít investora" });
+    if (s.volne < -1)
+      out.push({ uroven: "akce", typ: "data", titulek: `${jm}: přečerpáno`, text: `V bytech je o ${kcT(-s.volne)} víc, než má v poolu. Zkontroluj vklady nebo přiřazení.`, odkaz: `/investori/${i.id}`, akce: "Zkontrolovat" });
+  }
+
+  // 3) nevyužité peníze (souhrnně)
+  const lezi = stavy
+    .filter(({ i, s }) => s.volne >= 50_000 && !(s.dnyDoKonce != null && s.dnyDoKonce < MIN_DNU_DO_KONCE && !i.je_firma))
+    .map(({ i, s }) => ({ i, s, dny: s.posledniPohyb ? dnyMezi(s.posledniPohyb, ke_dni) : 0 }))
+    .sort((a, b) => b.s.volne - a.s.volne);
+  const lezisDlouho = lezi.filter((x) => x.dny >= 30);
+  if (lezi.length) {
+    const suma = lezi.reduce((a, x) => a + x.s.volne, 0);
+    const hledane = db.byty.filter((b) => b.financovani === "investori" && (b.faze === "hledani" || b.faze === "sporime"));
+    const top = lezi.slice(0, 3).map((x) => `${jmenoInvestora(x.i)} ${kcT(x.s.volne)}${x.dny >= 30 ? ` (${x.dny} dní)` : ""}`).join(", ");
+    out.push({
+      uroven: lezisDlouho.length ? "pozor" : "tip",
+      typ: "volne",
+      titulek: `Volných ${kcT(suma)} čeká na byt`,
+      text: `${top}${lezi.length > 3 ? " a další" : ""}. ` + (hledane.length ? `Rozpracované: ${hledane.slice(0, 2).map(nazevBytu).join(", ")} – posuň nákup.` : `Za tyto peníze se dá koupit ${pocetBytu(suma)} za ~1,1 mil. Rozjeď hledání.`),
+      odkaz: hledane.length ? `/byty/${hledane[0].id}` : "/investori",
+      akce: hledane.length ? "Otevřít byt" : "Kdo má volné",
+    });
+  }
+
+  // 4) úvěroví klienti s volným úvěrem → konkrétní byty
+  for (const k of db.klienti) {
+    if (k.faze === "hotovo") continue;
+    const s = klientStav(k, db);
+    if (s.vyse <= 0 || s.zbyva < 500_000) continue;
+    const tipy = db.byty
+      .filter((b) => jeAktivni(b) && b.klient_id !== k.id && ["koupeno", "rekonstrukce", "prodej"].includes(b.faze))
+      .map((b) => ({ b, cena: b.predpokladana_cena ?? bytNaklady(b, db).celkem }))
+      .filter((x) => x.cena > 0 && x.cena <= s.zbyva)
+      .sort((a, b) => b.cena - a.cena)
+      .slice(0, 2);
+    out.push({
+      uroven: "tip",
+      typ: "klient",
+      titulek: `${jmenoKlienta(k)}: volný úvěr ${kcT(s.zbyva)}`,
+      text: tipy.length ? `Může koupit: ${tipy.map((x) => `${nazevBytu(x.b)} (≈ ${kcT(x.cena)})`).join(", ")}.` : `Najdi mu byt do ${kcT(s.zbyva)}.`,
+      odkaz: `/klienti/${k.id}`,
+      akce: "Otevřít klienta",
+    });
+  }
+
+  // 5) byty: rozpočet, dlouhý prodej, chybějící data
+  for (const b of db.byty) {
+    const nazev = nazevBytu(b);
+    const n = bytNaklady(b, db);
+    if (jeAktivni(b) && b.rozpocet_reko && n.reko > b.rozpocet_reko)
+      out.push({ uroven: "pozor", typ: "reko", titulek: `${nazev}: rekonstrukce přes rozpočet`, text: `Přetaženo o ${kcT(n.reko - b.rozpocet_reko)} (${Math.round(((n.reko - b.rozpocet_reko) / b.rozpocet_reko) * 100)} %). Ohlídej další náklady.`, odkaz: `/byty/${b.id}`, akce: "Otevřít byt" });
+    if (b.faze === "prodej" && b.faze_od) {
+      const dny = dnyMezi(b.faze_od, ke_dni);
+      if (dny >= 60) out.push({ uroven: "tip", typ: "prodej", titulek: `${nazev}: v prodeji ${dny} dní`, text: `Zvaž úpravu ceny nebo nové fotky a inzerci.${b.predpokladana_cena ? ` Aktuální cena ${kcT(b.predpokladana_cena)}.` : ""}`, odkaz: `/byty/${b.id}`, akce: "Otevřít byt" });
+    }
+    if (b.faze === "prodano" && b.prodejni_cena == null)
+      out.push({ uroven: "akce", typ: "data", titulek: `${nazev}: chybí prodejní cena`, text: "Bez ní se nespočítá zisk ani podíly investorů.", odkaz: `/byty/${b.id}`, akce: "Doplnit" });
+  }
+
+  const poradi = { akce: 0, pozor: 1, tip: 2 };
+  return out.sort((a, b) => poradi[a.uroven] - poradi[b.uroven]);
+}

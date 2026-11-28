@@ -31,7 +31,7 @@ export default function Vypis() {
           <div className="text-right text-neutral-500">ke dni {datum(dnes())}</div>
         </header>
 
-        <section className="mb-6 grid grid-cols-2 gap-6">
+        <section className="mb-6 grid gap-6 sm:grid-cols-2">
           <div>
             <div className="text-xs uppercase tracking-wide text-neutral-500">Investor</div>
             <div className="font-semibold">{jmenoInvestora(inv)}</div>
@@ -46,7 +46,7 @@ export default function Vypis() {
           </div>
         </section>
 
-        <section className="mb-8 grid grid-cols-4 gap-3">
+        <section className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             ["Vloženo", kc(s.vklady - s.vybery)],
             ["Zisk z prodejů", kc(s.realizovanyZisk)],
@@ -61,7 +61,7 @@ export default function Vypis() {
         </section>
 
         <h2 className="mb-2 font-semibold">Projekty</h2>
-        <table className="mb-8 w-full">
+        <div className="mb-8 overflow-x-auto"><table className="w-full min-w-[480px]">
           <thead className="border-b text-left text-xs text-neutral-500">
             <tr><th className="py-1.5">Byt</th><th>Stav</th><th className="text-right">Vloženo</th><th className="text-right">Podíl</th><th className="text-right">Zisk</th></tr>
           </thead>
@@ -76,7 +76,7 @@ export default function Vypis() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         <h2 className="mb-2 font-semibold">Pohyby</h2>
         <table className="w-full">

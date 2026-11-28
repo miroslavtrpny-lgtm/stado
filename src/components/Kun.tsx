@@ -37,7 +37,8 @@ export function skinPro(id: string, kun: string | null | undefined): Skin {
   return SKINY.find((x) => x.id === BEZNE[h % BEZNE.length])!;
 }
 
-export function Kun({ skin, dres = "#e11d48", cislo, bezi = false, velikost = 96, className }: {
+export function Kun({ skin, dres = "#e11d48", cislo, bezi = false, velikost = 96, className, lehky = false }: {
+  lehky?: boolean; // na dráze: záře přes gradient místo drahého filtru
   skin: Skin;
   dres?: string; // barva žokejova dresu
   cislo?: number;
@@ -58,9 +59,15 @@ export function Kun({ skin, dres = "#e11d48", cislo, bezi = false, velikost = 96
   );
 
   return (
-    <svg viewBox="0 0 130 92" width={velikost} height={(velikost * 92) / 130} className={className} style={{ overflow: "visible", filter: skin.zare ? `drop-shadow(0 0 6px ${skin.zare})` : undefined }}>
+    <svg viewBox="0 0 130 92" width={velikost} height={(velikost * 92) / 130} className={className} style={{ overflow: "visible", filter: skin.zare && !lehky ? `drop-shadow(0 0 6px ${skin.zare})` : undefined }}>
       <defs>
         <linearGradient id={g} x1="0" y1="0" x2="1" y2="1">{stops}</linearGradient>
+        {skin.zare && (
+          <radialGradient id={`zare-${uid}`}>
+            <stop offset="0%" stopColor={skin.zare} stopOpacity="0.55" />
+            <stop offset="100%" stopColor={skin.zare} stopOpacity="0" />
+          </radialGradient>
+        )}
         <linearGradient id={lesk} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#fff" stopOpacity="0.55" />
           <stop offset="60%" stopColor="#fff" stopOpacity="0" />
@@ -79,6 +86,7 @@ export function Kun({ skin, dres = "#e11d48", cislo, bezi = false, velikost = 96
         .jiskra{animation:jiskra 1.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
       `}</style>
 
+      {skin.zare && lehky && <ellipse cx="64" cy="46" rx="66" ry="48" fill={`url(#zare-${uid})`} />}
       {/* stín na zemi */}
       <ellipse cx="62" cy="88" rx="42" ry="4" fill="#000" opacity="0.25" />
 

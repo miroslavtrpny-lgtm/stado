@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRightLeft, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Hammer, Home, Pencil, Plus, Receipt, Sparkles, Tag, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
@@ -70,14 +70,14 @@ export default function BytDetail() {
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
-        <Stat label="Kupní cena" value={kc(b.kupni_cena)} sub={b.ostatni_naklady ? `+ poplatky ${kc(b.ostatni_naklady)}` : undefined} />
-        <Stat label="Rekonstrukce" value={kc(n.reko)} sub={rozpocet ? `rozpočet ${kc(rozpocet)}` : undefined} tone={rozpocet && n.reko > rozpocet ? "bad" : undefined} />
-        <Stat label="Náklady celkem" value={kc(n.celkem)} />
-        <Stat label={b.faze === "prodano" ? "Prodáno za" : "Předpokládaná cena"} value={kc(b.faze === "prodano" ? b.prodejni_cena : (b.prodejni_cena ?? b.predpokladana_cena))} sub={delka != null ? `flip trval ${delka} dní` : b.datum_koupe ? `koupeno ${datum(b.datum_koupe)}` : undefined} />
-        <Stat label={z.odhad ? "Zisk (odhad)" : "Zisk"} value={kc(z.zisk)} sub={z.roi != null ? `ROI ${pct(z.roi)}` : undefined} tone={z.zisk == null ? undefined : z.zisk >= 0 ? "good" : "bad"} />
+        <Stat icon={Home} barva="#2563eb" label="Kupní cena" value={kc(b.kupni_cena)} sub={b.ostatni_naklady ? `+ poplatky ${kc(b.ostatni_naklady)}` : undefined} />
+        <Stat icon={Hammer} barva="#ea580c" label="Rekonstrukce" value={kc(n.reko)} sub={rozpocet ? `rozpočet ${kc(rozpocet)}` : undefined} tone={rozpocet && n.reko > rozpocet ? "bad" : undefined} />
+        <Stat icon={Receipt} barva="#64748b" label="Náklady celkem" value={kc(n.celkem)} />
+        <Stat icon={Tag} barva="#0891b2" label={b.faze === "prodano" ? "Prodáno za" : "Předpokládaná cena"} value={kc(b.faze === "prodano" ? b.prodejni_cena : (b.prodejni_cena ?? b.predpokladana_cena))} sub={delka != null ? `flip trval ${delka} dní` : b.datum_koupe ? `koupeno ${datum(b.datum_koupe)}` : undefined} />
+        <Stat icon={TrendingUp} zvyraznit label={z.odhad ? "Zisk (odhad)" : "Zisk"} value={kc(z.zisk)} sub={z.roi != null ? `ROI ${pct(z.roi)}` : undefined} tone={z.zisk == null ? undefined : z.zisk >= 0 ? "good" : "bad"} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         {b.financovani === "investori" ? (
           <Panel className="lg:col-span-3" title="Financování a rozdělení zisku" action={
             <div className="flex gap-2">

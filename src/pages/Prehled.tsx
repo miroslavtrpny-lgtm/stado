@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Bell, Info } from "lucide-react";
+import { AlertTriangle, ArrowRight, Banknote, Building2, CalendarClock, CheckCircle2, Clock, Coins, Hammer, Landmark, Lightbulb, PiggyBank, Siren, Timer, TrendingUp, Users, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "@/lib/store";
-import { jmenoInvestora, novinky, prehled, ziskPoMesicich } from "@/lib/calc";
+import { doporuceni, jmenoInvestora, prehled, ziskPoMesicich, type Doporuceni } from "@/lib/calc";
 import { BYT_FAZE } from "@/lib/types";
 import { datum, kc, kcKratce, pct } from "@/lib/format";
 import { PageHeader, Panel, Prazdne, Stat } from "@/components/common";
@@ -13,142 +14,176 @@ const tip = {
   labelStyle: { color: "var(--muted-foreground)" },
 };
 
+const UROVEN = {
+  akce: { nazev: "Udělej hned", barva: "var(--bad)", Icon: Siren },
+  pozor: { nazev: "Pohlídej", barva: "var(--warn)", Icon: AlertTriangle },
+  tip: { nazev: "Tip", barva: "#2563eb", Icon: Lightbulb },
+} as const;
+
+const TYP_IKONA = { financovani: Banknote, konec: CalendarClock, volne: PiggyBank, klient: Landmark, reko: Hammer, prodej: Timer, data: AlertTriangle } as const;
+
+function KartaDoporuceni({ d }: { d: Doporuceni }) {
+  const u = UROVEN[d.uroven];
+  const Ikona = TYP_IKONA[d.typ];
+  return (
+    <Link to={d.odkaz} className="group flex gap-3 rounded-xl border bg-card p-3 transition hover:shadow-sm"
+      style={{ borderLeft: `4px solid ${u.barva}`, background: `color-mix(in oklab, ${u.barva} 6%, var(--card))` }}>
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `color-mix(in oklab, ${u.barva} 16%, transparent)`, color: u.barva }}>
+        <Ikona className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-semibold leading-snug">{d.titulek}</div>
+        <div className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{d.text}</div>
+        <div className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold" style={{ color: u.barva }}>
+          {d.akce} <ArrowRight className="size-3.5 transition group-hover:translate-x-0.5" />
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 export default function Prehled() {
   const { db, nacita } = useStore();
+  const [vse, setVse] = useState(false);
   if (nacita) return <div className="text-sm text-muted-foreground">Načítám…</div>;
   const p = prehled(db);
-  const nov = novinky(db);
+  const dop = doporuceni(db);
+  const pocty = { akce: dop.filter((d) => d.uroven === "akce").length, pozor: dop.filter((d) => d.uroven === "pozor").length, tip: dop.filter((d) => d.uroven === "tip").length };
+  const zobrazit = vse ? dop : dop.slice(0, 4);
   const mesice = ziskPoMesicich(db).map((m) => ({ ...m, popisek: m.mesic.slice(5) + "/" + m.mesic.slice(2, 4) }));
   const rozdeleni = [
     { nazev: "V bytech", hodnota: p.vBytech, barva: "#2563eb" },
     { nazev: "V rekonstrukci", hodnota: p.vReko, barva: "#ea580c" },
     { nazev: "Volné", hodnota: p.volne, barva: "#16a34a" },
   ].filter((x) => x.hodnota > 0);
-  const faze = BYT_FAZE.map((f) => ({ nazev: f.nazev, pocet: db.byty.filter((b) => b.faze === f.id).length, barva: f.barva }));
+  const faze = BYT_FAZE.map((f) => ({ id: f.id, nazev: f.nazev, pocet: db.byty.filter((b) => b.faze === f.id).length, barva: f.barva }));
   const top = [...p.stavy].filter((x) => !x.i.je_firma).sort((a, b) => b.s.kapital - a.s.kapital);
 
   return (
     <div className="space-y-6">
       <PageHeader title="Přehled" sub={`${p.pocetInvestoru} aktivních investorů · ${p.aktivniByty} rozjetých bytů · ${p.prodaneByty} prodaných`} />
 
+      {/* ===== CO DĚLAT TEĎ ===== */}
+      <section className="min-w-0">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold">Co dělat teď</h2>
+          {(["akce", "pozor", "tip"] as const).map((u) => pocty[u] > 0 && (
+            <span key={u} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: `color-mix(in oklab, ${UROVEN[u].barva} 14%, transparent)`, color: UROVEN[u].barva }}>
+              {pocty[u]}× {UROVEN[u].nazev}
+            </span>
+          ))}
+        </div>
+        {dop.length === 0 ? (
+          <div className="flex items-center gap-3 rounded-xl border border-good/30 bg-good/10 p-4 text-sm font-medium text-good">
+            <CheckCircle2 className="size-5" /> Všechno je v pořádku, nic nečeká.
+          </div>
+        ) : (
+          <>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {zobrazit.map((d, i) => <KartaDoporuceni key={i} d={d} />)}
+            </div>
+            {dop.length > 4 && (
+              <button onClick={() => setVse((x) => !x)} className="mt-2.5 w-full rounded-lg border border-dashed py-2 text-sm font-medium text-muted-foreground hover:bg-muted">
+                {vse ? "Zobrazit méně" : `Zobrazit všech ${dop.length} doporučení`}
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* ===== HLAVNÍ ČÍSLA ===== */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Kapitál v poolu" value={kcKratce(p.kapital)} sub={`vloženo ${kcKratce(p.vlozeno)} + reinvestovaný zisk`} />
-        <Stat label="Volné k použití" value={kcKratce(p.volne)} tone={p.volne > 0 ? "good" : undefined} sub="nepřiřazené žádnému bytu" />
-        <Stat label="V bytech + reko" value={kcKratce(p.vBytech + p.vReko)} sub={`byty ${kcKratce(p.vBytech)} · reko ${kcKratce(p.vReko)}`} />
-        <Stat label="Volný úvěr klientů" value={kcKratce(p.uverZbyva)} sub="nevyužitá kapacita úvěrů" />
-        <Stat label="Zisk z prodaných bytů" value={kcKratce(p.ziskCelkem)} tone="good" sub={`průměr ${kcKratce(p.prumernyZisk)} / byt`} />
-        <Stat label="Průměrné ROI bytu" value={pct(p.prumerneRoi)} sub="zisk ÷ celkové náklady" />
-        <Stat label="Průměrná délka flipu" value={p.prumernaDelka != null ? `${p.prumernaDelka} dní` : "–"} sub="od koupě po prodej" />
-        <Stat label="Poplatky z klientských flipů" value={kcKratce(p.poplatkyKlienti)} sub="25 % / 35 % ze zisku" />
+        <Stat icon={Wallet} barva="var(--good)" zvyraznit label="Volné k použití" value={kcKratce(p.volne)} tone="good" sub="nepřiřazené žádnému bytu" />
+        <Stat icon={Coins} barva="#0f766e" label="Kapitál v poolu" value={kcKratce(p.kapital)} sub={`vloženo ${kcKratce(p.vlozeno)} + zisk`} />
+        <Stat icon={Building2} barva="#2563eb" label="V bytech + reko" value={kcKratce(p.vBytech + p.vReko)} sub={`byty ${kcKratce(p.vBytech)} · reko ${kcKratce(p.vReko)}`} />
+        <Stat icon={TrendingUp} barva="#16a34a" zvyraznit label="Zisk z prodejů" value={kcKratce(p.ziskCelkem)} tone="good" sub={`průměr ${kcKratce(p.prumernyZisk)} / byt`} />
+        <Stat icon={Landmark} barva="#7c3aed" label="Volný úvěr klientů" value={kcKratce(p.uverZbyva)} sub="nevyužitá kapacita" />
+        <Stat icon={TrendingUp} barva="#0891b2" label="Průměrné ROI bytu" value={pct(p.prumerneRoi)} sub="zisk ÷ náklady" />
+        <Stat icon={Clock} barva="#a16207" label="Průměrná délka flipu" value={p.prumernaDelka != null ? `${p.prumernaDelka} dní` : "–"} sub="od koupě po prodej" />
+        <Stat icon={Banknote} barva="#db2777" label="Poplatky z klientů" value={kcKratce(p.poplatkyKlienti)} sub="25 % / 35 % ze zisku" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Panel title={<span className="flex items-center gap-2"><Bell className="size-4" /> Novinky a úkoly</span>} className="lg:col-span-2">
-          {nov.length === 0 ? (
-            <Prazdne>Vše v pořádku, nic nečeká.</Prazdne>
-          ) : (
-            <ul className="divide-y">
-              {nov.map((n, i) => (
-                <li key={i}>
-                  <Link to={n.odkaz} className="flex items-start gap-3 py-2.5 text-sm hover:opacity-80">
-                    {n.uroven === "akce" ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-bad" /> : n.uroven === "pozor" ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" /> : <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
-                    <span>{n.text}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
         <Panel title="Kde jsou peníze">
-          {rozdeleni.length === 0 ? (
-            <Prazdne>Zatím žádný kapitál.</Prazdne>
-          ) : (
-            <>
-              <div className="h-44">
+          {rozdeleni.length === 0 ? <Prazdne>Zatím žádný kapitál.</Prazdne> : (
+            <div className="flex items-center gap-4 lg:block">
+              <div className="h-36 w-36 shrink-0 lg:h-44 lg:w-full">
                 <ResponsiveContainer>
                   <PieChart>
-                    <Pie data={rozdeleni} dataKey="hodnota" nameKey="nazev" innerRadius={48} outerRadius={72} paddingAngle={2} stroke="none">
+                    <Pie data={rozdeleni} dataKey="hodnota" nameKey="nazev" innerRadius="62%" outerRadius="95%" paddingAngle={2} stroke="none" isAnimationActive={false}>
                       {rozdeleni.map((r) => <Cell key={r.nazev} fill={r.barva} />)}
                     </Pie>
                     <Tooltip {...tip} formatter={(v) => kc(Number(v))} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <ul className="mt-2 space-y-1 text-sm">
+              <ul className="min-w-0 flex-1 space-y-1.5 text-sm lg:mt-3">
                 {rozdeleni.map((r) => (
-                  <li key={r.nazev} className="flex items-center justify-between">
+                  <li key={r.nazev} className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2 whitespace-nowrap"><span className="size-2.5 rounded-sm" style={{ background: r.barva }} />{r.nazev}</span>
-                    <span className="num font-medium">{kc(r.hodnota)}</span>
+                    <span className="num font-semibold">{kcKratce(r.hodnota)}</span>
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
         </Panel>
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Zisk z prodejů po měsících">
+        <Panel title="Zisk z prodejů po měsících" className="lg:col-span-2">
           {mesice.length === 0 ? <Prazdne>Zatím nic prodáno.</Prazdne> : (
-            <div className="h-56">
+            <div className="h-52">
               <ResponsiveContainer>
                 <BarChart data={mesice} margin={{ left: 0, right: 8, top: 8 }}>
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="popisek" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => kcKratce(v)} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} width={64} />
                   <Tooltip {...tip} formatter={(v) => [kc(Number(v)), "Zisk"]} cursor={{ fill: "var(--muted)" }} />
-                  <Bar dataKey="zisk" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  <Bar dataKey="zisk" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </Panel>
-        <Panel title="Byty podle fáze" action={<Link to="/nastenka" className="text-xs text-primary hover:underline">Nástěnka →</Link>}>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Panel title="Byty podle fáze" action={<Link to="/nastenka" className="text-xs font-semibold text-primary hover:underline">Nástěnka →</Link>}>
           <ul className="space-y-2">
             {faze.map((f) => (
-              <li key={f.nazev} className="flex items-center gap-3 text-sm">
-                <span className="w-32 shrink-0 text-muted-foreground">{f.nazev}</span>
-                <div className="h-5 flex-1 overflow-hidden rounded bg-muted">
+              <li key={f.id} className="flex items-center gap-3 text-sm">
+                <span className="w-28 shrink-0 truncate text-muted-foreground sm:w-32">{f.nazev}</span>
+                <div className="h-5 min-w-0 flex-1 overflow-hidden rounded bg-muted">
                   <div className="h-full rounded" style={{ width: `${Math.max(f.pocet ? 6 : 0, (f.pocet / Math.max(1, db.byty.length)) * 100)}%`, background: f.barva }} />
                 </div>
-                <span className="num w-6 text-right font-medium">{f.pocet}</span>
+                <span className="num w-6 text-right font-semibold">{f.pocet}</span>
               </li>
             ))}
           </ul>
         </Panel>
-      </div>
 
-      <Panel title="Investoři" action={<Link to="/investori" className="text-xs text-primary hover:underline">Všichni →</Link>}>
-        {top.length === 0 ? <Prazdne>Přidej prvního investora.</Prazdne> : (
-          <div className="-mx-4 overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2 font-medium">Investor</th>
-                  <th className="px-2 py-2 text-right font-medium">Kapitál</th>
-                  <th className="px-2 py-2 text-right font-medium">Volné</th>
-                  <th className="px-2 py-2 text-right font-medium">Zisk</th>
-                  <th className="px-2 py-2 text-right font-medium">Výnos p.a.</th>
-                  <th className="px-4 py-2 text-right font-medium">Konec období</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {top.map(({ i, s }) => (
-                  <tr key={i.id} className="hover:bg-muted/50">
-                    <td className="px-4 py-2"><Link to={`/investori/${i.id}`} className="font-medium hover:underline">{jmenoInvestora(i)}</Link></td>
-                    <td className="num px-2 py-2 text-right">{kc(s.kapital)}</td>
-                    <td className={cn("num px-2 py-2 text-right", s.volne > 0 && "text-good", s.volne < 0 && "text-bad")}>{kc(s.volne)}</td>
-                    <td className="num px-2 py-2 text-right">{kc(s.realizovanyZisk)}</td>
-                    <td className="num px-2 py-2 text-right">{pct(s.vynosPa)}{i.ocekavany_vynos != null && <span className="text-muted-foreground"> / {i.ocekavany_vynos} %</span>}</td>
-                    <td className={cn("num px-4 py-2 text-right", s.dnyDoKonce != null && s.dnyDoKonce <= 60 && "text-warn")}>{datum(s.konec)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+        <Panel title={<span className="flex items-center gap-2"><Users className="size-4" /> Investoři</span>} action={<Link to="/investori" className="text-xs font-semibold text-primary hover:underline">Všichni →</Link>}>
+          {top.length === 0 ? <Prazdne>Přidej prvního investora.</Prazdne> : (
+            <ul className="divide-y">
+              {top.slice(0, 6).map(({ i, s }) => (
+                <li key={i.id}>
+                  <Link to={`/investori/${i.id}`} className="flex items-center gap-3 py-2 hover:opacity-80">
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold">{jmenoInvestora(i)}</div>
+                      <div className={cn("text-xs text-muted-foreground", s.dnyDoKonce != null && s.dnyDoKonce <= 60 && "font-semibold text-warn")}>
+                        konec {datum(s.konec)}{s.vynosPa != null && ` · ${pct(s.vynosPa)} p.a.`}
+                      </div>
+                    </div>
+                    <div className="num text-right text-sm">
+                      <div className="font-semibold">{kcKratce(s.kapital)}</div>
+                      <div className={cn("text-xs", s.volne > 0 ? "font-semibold text-good" : s.volne < 0 ? "text-bad" : "text-muted-foreground")}>volné {kcKratce(s.volne)}</div>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,16 +6,16 @@ import { StoreProvider } from "@/lib/store";
 import { prihlasen } from "@/lib/db";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
-import Prehled from "@/pages/Prehled";
-import Nastenka from "@/pages/Nastenka";
-import Investori from "@/pages/Investori";
-import InvestorDetail from "@/pages/InvestorDetail";
-import Vypis from "@/pages/Vypis";
-import Byty from "@/pages/Byty";
-import BytDetail from "@/pages/BytDetail";
-import Klienti from "@/pages/Klienti";
-import KlientDetail from "@/pages/KlientDetail";
-import Dostihy from "@/pages/Dostihy";
+const Prehled = lazy(() => import("@/pages/Prehled"));
+const Nastenka = lazy(() => import("@/pages/Nastenka"));
+const Investori = lazy(() => import("@/pages/Investori"));
+const InvestorDetail = lazy(() => import("@/pages/InvestorDetail"));
+const Vypis = lazy(() => import("@/pages/Vypis"));
+const Byty = lazy(() => import("@/pages/Byty"));
+const BytDetail = lazy(() => import("@/pages/BytDetail"));
+const Klienti = lazy(() => import("@/pages/Klienti"));
+const KlientDetail = lazy(() => import("@/pages/KlientDetail"));
+const Dostihy = lazy(() => import("@/pages/Dostihy"));
 
 export default function App() {
   const [stav, setStav] = useState<"?" | "ano" | "ne">("?");
@@ -36,6 +36,7 @@ export default function App() {
     <TooltipProvider>
       <StoreProvider>
         <HashRouter>
+          <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Načítám…</div>}>
           <Routes>
             <Route path="/investori/:id/vypis" element={<Vypis />} />
             <Route element={<Layout onLogout={() => setStav("ne")} />}>
@@ -51,6 +52,7 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
+          </Suspense>
         </HashRouter>
         <Toaster position="top-center" />
       </StoreProvider>
