@@ -14,6 +14,10 @@ Bez súboru `.env` beží **demo režim**: ukážkové dáta sa ukladajú len v 
 
 ## Ostrá prevádzka – zadarmo, ako Fundly (GitHub Pages + Supabase)
 
+**Beží na:** https://miroslavtrpny-lgtm.github.io/stado/ · GitHub `miroslavtrpny-lgtm/stado` · Supabase projekt `stado` (org Stado, Frankfurt). Úplne oddelené od Fundly. Push cez SSH alias `github-stado`.
+
+Postup založenia (už hotový):
+
 1. **Supabase** → New project, región **Frankfurt (EU)**, plán Free.
 2. SQL Editor → vlož obsah `supabase/schema.sql` → Run.
 3. Authentication → Sign In / Providers → **vypni „Allow new users to sign up“**. Potom Users → Add user → tvoj e-mail a heslo (zaškrtni Auto Confirm).
