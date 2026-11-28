@@ -117,3 +117,13 @@ begin
     execute format('create policy "prihlaseny" on %I for all to authenticated using (true) with check (true)', t);
   end loop;
 end $$;
+
+-- Práva pro API (projekt má vypnuté automatické zpřístupnění tabulek): jen přihlášený uživatel.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on investori, pohyby, klienti, byty, naklady, alokace to authenticated;
+revoke all on investori, pohyby, klienti, byty, naklady, alokace from anon;
+
+-- Keepalive (GitHub Actions každé 3 dni) – nečte žádná data, jen udrží projekt vzhůru.
+create or replace function public.ping() returns int language sql stable as $$ select 1 $$;
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;
