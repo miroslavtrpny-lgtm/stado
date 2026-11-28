@@ -15,6 +15,7 @@ import Byty from "@/pages/Byty";
 import BytDetail from "@/pages/BytDetail";
 import Klienti from "@/pages/Klienti";
 import KlientDetail from "@/pages/KlientDetail";
+import Dostihy from "@/pages/Dostihy";
 
 export default function App() {
   const [stav, setStav] = useState<"?" | "ano" | "ne">("?");
@@ -46,6 +47,7 @@ export default function App() {
               <Route path="byty/:id" element={<BytDetail />} />
               <Route path="klienti" element={<Klienti />} />
               <Route path="klienti/:id" element={<KlientDetail />} />
+              <Route path="dostihy" element={<Dostihy />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
