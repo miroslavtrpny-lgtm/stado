@@ -18,7 +18,7 @@ function cisla(t: Tabulka, r: Row): Row {
   // Supabase vrací numeric jako string – převést na number
   const out: Row = { ...r };
   for (const [k, v] of Object.entries(out)) {
-    if (typeof v === "string" && /^(castka|kupni_cena|ostatni_naklady|rozpocet_reko|predpokladana_cena|prodejni_cena|vyse_uveru|ocekavany_vynos)$/.test(k))
+    if (typeof v === "string" && /^(castka|kupni_cena|ostatni_naklady|rozpocet_reko|predpokladana_cena|prodejni_cena|vyse_uveru|ocekavany_vynos|odhad|vyplata_klientovi)$/.test(k))
       out[k] = Number(v);
   }
   void t;

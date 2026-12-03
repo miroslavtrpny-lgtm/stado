@@ -42,6 +42,8 @@ const Klienti = lazy(() => sObnovou(nactiKlienti));
 const nactiKlientDetail = () => import("@/pages/KlientDetail");
 const KlientDetail = lazy(() => sObnovou(nactiKlientDetail));
 const nactiDostihy = () => import("@/pages/Dostihy");
+const nactiObchody = () => import("@/pages/Obchody");
+const Obchody = lazy(() => sObnovou(nactiObchody));
 const Dostihy = lazy(() => sObnovou(nactiDostihy));
 
 export default function App() {
@@ -53,7 +55,7 @@ export default function App() {
   // po přihlášení v klidu stáhnout všechny stránky → přepínání bez „Načítám…“
   useEffect(() => {
     if (stav !== "ano") return;
-    const vse = () => [nactiPrehled, nactiNastenka, nactiInvestori, nactiInvestorDetail, nactiVypis, nactiByty, nactiBytDetail, nactiKlienti, nactiKlientDetail, nactiDostihy].forEach((f) => f().catch(() => {}));
+    const vse = () => [nactiPrehled, nactiNastenka, nactiInvestori, nactiInvestorDetail, nactiVypis, nactiByty, nactiBytDetail, nactiKlienti, nactiKlientDetail, nactiDostihy, nactiObchody].forEach((f) => f().catch(() => {}));
     const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
     if (ric) ric(vse);
     else setTimeout(vse, 1200);
@@ -85,6 +87,7 @@ export default function App() {
               <Route path="klienti" element={<Klienti />} />
               <Route path="klienti/:id" element={<KlientDetail />} />
               <Route path="dostihy" element={<Dostihy />} />
+              <Route path="obchody" element={<Obchody />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

@@ -64,6 +64,10 @@ export interface Byt {
   ostatni_naklady: number | null; // daň, provize, notář, poplatky
   rozpocet_reko: number | null;
   predpokladana_cena: number | null;
+  odhad?: number | null; // odhad banky – strop ceny pro dalšího klienta
+  vyplata_klientovi?: number | null; // kolik ze zisku jde prodávajícímu klientovi (zbytek firmě); null = pravidlo 25/35 %
+  vyplaceno_klientovi?: boolean | null; // klientovi už vyplaceno
+  predchozi_id?: string | null; // z jakého bytu (předchozí majitel) tento vznikl – řetěz prodejů
   prodejni_cena: number | null;
   datum_koupe: string | null;
   datum_prodeje: string | null;

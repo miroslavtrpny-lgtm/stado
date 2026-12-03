@@ -148,3 +148,9 @@ create policy "prihlaseny" on uvery for all to authenticated using (true) with c
 grant select, insert, update, delete on uvery to authenticated;
 revoke all on uvery from anon;
 alter table klienti add column if not exists kun text;
+
+-- v1.3: obchody s klienty – odhad banky, rozdělení zisku při prodeji, řetěz bytů
+alter table byty add column if not exists odhad numeric;
+alter table byty add column if not exists vyplata_klientovi numeric;
+alter table byty add column if not exists vyplaceno_klientovi boolean not null default false;
+alter table byty add column if not exists predchozi_id uuid references byty(id) on delete set null;

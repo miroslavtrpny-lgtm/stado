@@ -1,14 +1,15 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Building2, KanbanSquare, LayoutDashboard, LogOut, RotateCcw, Users, Landmark, Trophy } from "lucide-react";
+import { Building2, KanbanSquare, LayoutDashboard, LogOut, RotateCcw, Users, Landmark, Trophy, ArrowLeftRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DEMO, odhlasit, resetDemo } from "@/lib/db";
 import { useStore } from "@/lib/store";
 
 const NAV = [
   { to: "/", label: "Přehled", icon: LayoutDashboard, end: true },
+  { to: "/obchody", label: "Obchody", icon: ArrowLeftRight },
   { to: "/nastenka", label: "Nástěnka", icon: KanbanSquare },
   { to: "/investori", label: "Investoři", icon: Users },
-  { to: "/byty", label: "Byty", icon: Building2 },
+  { to: "/byty", label: "Byty", icon: Building2, jenPc: true },
   { to: "/klienti", label: "Úvěroví klienti", short: "Klienti", icon: Landmark },
   { to: "/dostihy", label: "Dostihy", icon: Trophy },
 ];
@@ -79,7 +80,7 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        {NAV.map((n) => (
+        {NAV.filter((n) => !("jenPc" in n)).map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn("flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground", isActive && "text-primary")}>
             <n.icon className="size-5" />
             {n.short ?? n.label}

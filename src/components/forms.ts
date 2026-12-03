@@ -80,7 +80,8 @@ export function bytFields(db: DB) {
     ...(v.financovani === "klient"
       ? ([
           { key: "klient_id", label: "Klient", type: "select", options: db.klienti.map((k) => ({ value: k.id, label: `${k.jmeno} ${k.prijmeni}` })) },
-          { key: "kupce_nasla_firma", label: "Kupce najdeme my (35 % místo 25 %)", type: "switch", full: true },
+          { key: "kupce_nasla_firma", label: "Kupce najdeme my (35 % místo 25 %)", type: "switch", full: true, help: "Platí, jen když při prodeji nezadáš vlastní rozdělení." },
+          { key: "vyplata_klientovi", label: "Ze zisku vyplatit klientovi", type: "money", help: "Prázdné = pravidlo 25/35 %. Vyplněné = firma bere zbytek." },
         ] as Field[])
       : []),
     { key: "s1", type: "section", label: "Čísla" },
@@ -89,6 +90,7 @@ export function bytFields(db: DB) {
     { key: "rozpocet_reko", label: "Rozpočet rekonstrukce", type: "money" },
     { key: "predpokladana_cena", label: "Předpokládaná prodejní cena", type: "money" },
     { key: "prodejni_cena", label: "Skutečná prodejní cena", type: "money" },
+    { key: "odhad", label: "Odhad banky", type: "money", help: "Strop ceny pro dalšího klienta (hypotéka)" },
     { key: "s2", type: "section", label: "Data" },
     { key: "datum_koupe", label: "Datum koupě", type: "date" },
     { key: "datum_prodeje", label: "Datum prodeje", type: "date" },

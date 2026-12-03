@@ -174,3 +174,36 @@ describe("domluvený kupec", () => {
     expect(nabizetKlientovi(b, { prijmeni: "Sedláček" })).toBe(true);
   });
 });
+
+describe("obchody s klienty", () => {
+  const kl = (id: string, prijmeni: string): Klient => ({ id, jmeno: "X", prijmeni, rodne_cislo: null, datum_narozeni: null, ulice: null, mesto: null, psc: null,
+    email: null, telefon: null, banka: null, vyse_uveru: null, datum_schvaleni: null, faze: "uver_schvalen", stitky: [], poznamky: null, created_at: T });
+  const uv = (klient_id: string, castka: number) => ({ id: klient_id + castka, klient_id, banka: null, castka, stav: "schvalen" as const, datum: null, poznamka: null, created_at: T });
+
+  it("při prodeji klient dostane zadanou část, zbytek je zisk firmy (Richtr 200 / firma 200)", async () => {
+    const { ziskFirmy, kapitalFirmy } = await import("./calc");
+    const db = empty();
+    db.byty = [
+      byt("A", { kupni_cena: 780_000, ostatni_naklady: 0, faze: "prodano", prodejni_cena: 1_100_000 }),
+      byt("B", { financovani: "klient", klient_id: "R", kupni_cena: 1_100_000, ostatni_naklady: 0, faze: "prodano", prodejni_cena: 1_500_000, vyplata_klientovi: 200_000 }),
+    ];
+    const z = ziskFirmy(db);
+    expect(z.realizovano).toBe(520_000);
+    expect(kapitalFirmy(db).kVyplaceni).toBe(200_000);
+  });
+
+  it("navrhne cenu +35 % (max odhad) a kupce s nejmenším dostatečným úvěrem, volné klienty dřív", async () => {
+    const { navrhProdeje, planNovehoBytu } = await import("./calc");
+    const db = empty();
+    db.klienti = [kl("BAL", "Balouš"), kl("BED", "Bednář"), kl("SED", "Sedláček")];
+    db.uvery = [uv("BAL", 2_500_000), uv("BED", 1_500_000), uv("SED", 3_000_000)];
+    db.byty = [byt("S", { financovani: "klient", klient_id: "SED", kupni_cena: 1_500_000, ostatni_naklady: 0, faze: "koupeno", odhad: 1_950_000 })];
+    const n = navrhProdeje(db, db.byty[0]);
+    expect(n.cena).toBe(1_950_000); // 1,5 mil. × 1,35 = 2,025 mil. → strop odhad
+    expect(n.omezenoOdhadem).toBe(true);
+    expect(n.kandidati.map((k) => k.klient.prijmeni)).toEqual(["Balouš"]);
+    const p = planNovehoBytu(db, 800_000);
+    expect(p.cena).toBe(1_080_000);
+    expect(p.kandidati[0].klient.prijmeni).toBe("Bednář"); // nejmenší úvěr, který stačí, a nemá byt
+  });
+});

@@ -10,10 +10,12 @@ import { PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } f
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { FormDialog } from "@/components/FormDialog";
 import { bytFields, nakladFields, ocistit } from "@/components/forms";
 import { AlokaceDialog } from "@/components/AlokaceDialog";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
+import { ProdejDialog } from "@/components/ProdejDialog";
 import { cn } from "@/lib/utils";
 
 export default function BytDetail() {
@@ -135,8 +137,14 @@ export default function BytDetail() {
                 <div className="mt-1 text-xs text-muted-foreground">{[klient.banka, klient.telefon].filter(Boolean).join(" · ")}</div>
                 <div className="mt-3">
                   <Radek label="Zisk z flipu">{kc(kf.zisk)}{kf.odhad && kf.zisk != null ? " (odhad)" : ""}</Radek>
-                  <Radek label={`Zisk firmy – poplatek ${pct(kf.sazba, 0)}${b.kupce_nasla_firma ? " (kupce najdeme my)" : " (kupce si najde sám)"}`}><span className="text-good">{kc(kf.poplatek)}</span></Radek>
-                  <Radek label="Klientovi zůstane">{kc(kf.klientovi)}</Radek>
+                  <Radek label={kf.rucne ? "Zisk firmy (dohodnuté rozdělení)" : `Zisk firmy – poplatek ${pct(kf.sazba, 0)}${b.kupce_nasla_firma ? " (kupce najdeme my)" : " (kupce si najde sám)"}`}><span className="text-good">{kc(kf.poplatek)}</span></Radek>
+                  <Radek label={kf.rucne ? "Vyplatit klientovi" : "Klientovi zůstane"}>{kc(kf.klientovi)}</Radek>
+                  {kf.rucne && b.faze === "prodano" && (
+                    <label className="mt-1 flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+                      <span>{b.vyplaceno_klientovi ? "✓ Klientovi vyplaceno" : "Klientovi zatím nevyplaceno"}</span>
+                      <Switch checked={!!b.vyplaceno_klientovi} onCheckedChange={(v) => void upravit("byty", b.id, { vyplaceno_klientovi: v })} />
+                    </label>
+                  )}
                   <Radek label="Zbývající úvěr klienta">{kc(klientStav(klient, db).zbyva)}</Radek>
                 </div>
               </>
@@ -176,6 +184,8 @@ export default function BytDetail() {
           <Radek label="Datum prodeje">{b.datum_prodeje ? datum(b.datum_prodeje) : null}</Radek>
           <Radek label="V aktuální fázi od">{b.faze_od ? datum(b.faze_od) : null}</Radek>
           <Radek label="Předpokládaná cena">{kc(b.predpokladana_cena)}</Radek>
+          <Radek label="Odhad banky">{b.odhad ? kc(b.odhad) : null}</Radek>
+          {b.predchozi_id && (() => { const p = db.byty.find((x) => x.id === b.predchozi_id); return p ? <Radek label="Koupeno z bytu"><Link to={`/byty/${p.id}`} className="text-primary hover:underline">{nazevBytu(p)}</Link></Radek> : null; })()}
         </div>
         {b.poznamky && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{b.poznamky}</p>}
       </Panel>
@@ -222,27 +232,7 @@ export default function BytDetail() {
         </DialogContent>
       </Dialog>
 
-      <FormDialog open={preprodej} onOpenChange={setPreprodej} title="Prodat byt úvěrovému klientovi"
-        description="Tento byt se označí jako prodaný (rozdíl oproti nákladům je zisk – firmy, investorů nebo prodávajícího klienta) a kupujícímu klientovi se založí jako jeho nový byt za tuto cenu."
-        initial={{ kupujici: "", cena: b.predpokladana_cena ?? "", datum: dnes() }}
-        fields={() => [
-          { key: "kupujici", label: "Kupující klient", type: "select", full: true, options: db.klienti.filter((k) => k.id !== b.klient_id).map((k) => ({ value: k.id, label: `${jmenoKlienta(k)} – volný úvěr ${kc(klientStav(k, db).zbyva)}` })) },
-          { key: "cena", label: "Prodejní cena", type: "money", required: true },
-          { key: "datum", label: "Datum", type: "date" },
-        ]}
-        submitLabel="Prodat"
-        onSubmit={async (v) => {
-          if (!v.kupujici || !v.cena) return false;
-          const d = (v.datum as string) ?? dnes();
-          await upravit("byty", b.id, { faze: "prodano", faze_od: d, prodejni_cena: v.cena as number, datum_prodeje: d });
-          const r = await vlozit("byty", {
-            adresa: b.adresa, mesto: b.mesto, dispozice: b.dispozice, nazev: b.nazev, faze: "koupeno", faze_od: d,
-            financovani: "klient", klient_id: v.kupujici as string, kupce_nasla_firma: false, kupni_cena: v.cena as number,
-            datum_koupe: d, predpokladana_cena: null, stitky: b.stitky, poznamky: klient ? `Koupeno od klienta ${jmenoKlienta(klient)}.` : "Koupeno od firmy.",
-          });
-          if (r) { toast.success("Byt převeden na nového klienta"); nav(`/byty/${r.id}`); }
-          return !!r;
-        }} />
+      <ProdejDialog byt={b} open={preprodej} onOpenChange={setPreprodej} onHotovo={(id) => id && nav(`/byty/${id}`)} />
 
       <Potvrdit open={del} onOpenChange={setDel} title="Smazat byt?" text="Smažou se i náklady a přiřazení investorů k tomuto bytu. Nejde vrátit."
         onConfirm={async () => { if (await smazat("byty", b.id)) nav("/byty"); }} />

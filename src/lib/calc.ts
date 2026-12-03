@@ -114,7 +114,7 @@ export function ziskFirmy(db: DB) {
     } else {
       const f = klientskyFlip(b, db);
       if (f.poplatek == null) continue;
-      radky.push({ byt: b, druh: "poplatek", castka: f.poplatek, odhad: f.odhad, popis: `poplatek ${Math.round(f.sazba * 100)} % ze zisku klienta` });
+      radky.push({ byt: b, druh: "poplatek", castka: f.poplatek, odhad: f.odhad, popis: f.rucne ? `podíl firmy ze zisku ${Math.round(f.zisk ?? 0).toLocaleString("cs-CZ")} Kč (klientovi ${Math.round(f.klientovi ?? 0).toLocaleString("cs-CZ")} Kč)` : `poplatek ${Math.round(f.sazba * 100)} % ze zisku klienta` });
     }
   }
   const sum = (odhad: boolean) => radky.filter((r) => r.odhad === odhad).reduce((a, r) => a + r.castka, 0);
@@ -124,10 +124,17 @@ export function ziskFirmy(db: DB) {
 /** U klientského flipu: poplatek firmy 25 % (35 %, když kupce našla firma). Ze ztráty se nebere nic. */
 export function klientskyFlip(b: Byt, db: Pick<DB, "naklady">) {
   const { zisk, odhad } = bytZisk(b, db);
-  const sazba = b.kupce_nasla_firma ? POPLATEK_KLIENT_KUPEC : POPLATEK_KLIENT;
-  if (zisk == null) return { zisk, odhad, sazba, poplatek: null as number | null, klientovi: null as number | null };
+  const rucne = b.vyplata_klientovi != null; // při prodeji zadáno, kolik jde klientovi
+  let sazba = b.kupce_nasla_firma ? POPLATEK_KLIENT_KUPEC : POPLATEK_KLIENT;
+  if (zisk == null) return { zisk, odhad, sazba, rucne, poplatek: null as number | null, klientovi: null as number | null };
+  if (rucne) {
+    const klientovi = b.vyplata_klientovi!;
+    const poplatek = zisk - klientovi;
+    sazba = zisk > 0 ? poplatek / zisk : 0;
+    return { zisk, odhad, sazba, rucne, poplatek, klientovi };
+  }
   const poplatek = zisk > 0 ? Math.round(zisk * sazba) : 0;
-  return { zisk, odhad, sazba, poplatek, klientovi: zisk - poplatek };
+  return { zisk, odhad, sazba, rucne, poplatek, klientovi: zisk - poplatek };
 }
 
 export function delkaFlipu(b: Byt): number | null {
@@ -508,4 +515,110 @@ export function doporuceni(db: DB, ke_dni = dnes()): Doporuceni[] {
 
   const poradi = { akce: 0, pozor: 1, tip: 2 };
   return out.sort((a, b) => poradi[a.uroven] - poradi[b.uroven]);
+}
+
+
+// ---------- Obchody s úvěrovými klienty: kapitál firmy, návrhy prodeje a nákupu ----------
+
+export const CIL_MARZE = { min: 0.3, max: 0.4, stred: 0.35 };
+const zaokrouhli = (n: number, na = 10_000) => Math.round(n / na) * na;
+
+/** Peníze firmy: hotový zisk, peníze v rozjetých bytech firmy, dluh klientům (jejich podíly zatím nevyplacené). */
+export function kapitalFirmy(db: DB) {
+  const zf = ziskFirmy(db);
+  let vBytech = 0;
+  for (const b of db.byty) if (b.financovani === "investori" && jeAktivni(b)) vBytech += bytRozdeleni(b, db).firmaVlozila;
+  let kVyplaceni = 0;
+  let vyplaceno = 0;
+  for (const b of db.byty) {
+    if (b.financovani !== "klient" || jeAktivni(b) || !b.vyplata_klientovi) continue;
+    if (b.vyplaceno_klientovi) vyplaceno += b.vyplata_klientovi;
+    else kVyplaceni += b.vyplata_klientovi;
+  }
+  return { zisk: zf.realizovano, ocekavano: zf.ocekavano, vBytech, kVyplaceni, vyplaceno, volne: zf.realizovano - vBytech };
+}
+
+/** Kdo vlastní byt (pro tabuli): id klienta, nebo "firma". */
+export const vlastnikBytu = (b: Byt) => (b.financovani === "klient" && b.klient_id ? b.klient_id : "firma");
+
+export function nakupniZaklad(b: Byt, db: Pick<DB, "naklady">) {
+  return bytNaklady(b, db).celkem;
+}
+
+/**
+ * Návrh dalšího prodeje bytu: cena = náklady + 30–40 % (střed 35 %), nejvýš odhad banky.
+ * Kupce: klient s dost volným schváleným úvěrem; přednost mají ti bez bytu, pak nejmenší úvěr, který stačí (velké úvěry šetříme na dražší byty).
+ */
+export function navrhProdeje(db: DB, b: Byt, marze = CIL_MARZE.stred) {
+  const zaklad = nakupniZaklad(b, db);
+  const cilova = zaokrouhli(zaklad * (1 + marze));
+  const cena = b.odhad != null ? Math.min(cilova, Math.floor(b.odhad / 10_000) * 10_000) : cilova;
+  const kupec = domluvenyKupec(b);
+  const kandidati = db.klienti
+    .filter((k) => k.id !== b.klient_id && k.faze !== "hotovo" && (!kupec || kupec.toLowerCase().includes(k.prijmeni.toLowerCase())))
+    .map((k) => ({ k, s: klientStav(k, db) }))
+    .filter((x) => x.s.zbyva >= cena)
+    .sort((a, c) => (a.s.aktivni.length === 0 ? 0 : 1) - (c.s.aktivni.length === 0 ? 0 : 1) || a.s.zbyva - c.s.zbyva)
+    .map((x) => ({ klient: x.k, zbyva: x.s.zbyva, poNakupu: x.s.zbyva - cena, volny: x.s.aktivni.length === 0 }));
+  return {
+    zaklad, cena, zisk: cena - zaklad, marze: zaklad > 0 ? (cena - zaklad) / zaklad : null,
+    rozmezi: [zaokrouhli(zaklad * (1 + CIL_MARZE.min)), zaokrouhli(zaklad * (1 + CIL_MARZE.max))] as const,
+    omezenoOdhadem: b.odhad != null && cilova > b.odhad,
+    kandidati,
+  };
+}
+
+/** Za kolik koupit nový byt, aby ho klient s volným úvěrem koupil s marží firmy 30–40 %. */
+export function navrhNakupu(db: DB, marze = CIL_MARZE.stred) {
+  return db.klienti
+    .filter((k) => k.faze !== "hotovo")
+    .map((k) => ({ k, s: klientStav(k, db) }))
+    .filter((x) => x.s.zbyva >= 300_000)
+    .map((x) => ({
+      klient: x.k,
+      zbyva: x.s.zbyva,
+      volny: x.s.aktivni.length === 0,
+      kupitDo: Math.floor(x.s.zbyva / (1 + marze) / 10_000) * 10_000,
+      prodatZa: zaokrouhli(Math.floor(x.s.zbyva / (1 + marze) / 10_000) * 10_000 * (1 + marze)),
+    }))
+    .sort((a, b) => Number(b.volny) - Number(a.volny) || b.zbyva - a.zbyva);
+}
+
+/** Pro konkrétní nákupní cenu: za kolik prodat a kdo to může koupit. */
+export function planNovehoBytu(db: DB, nakup: number, marze = CIL_MARZE.stred) {
+  const fiktivni = { id: "__novy__", nazev: null, adresa: null, mesto: null, dispozice: null, faze: "rezervace", faze_od: null, financovani: "investori", klient_id: null,
+    kupce_nasla_firma: false, kupni_cena: nakup, ostatni_naklady: 0, rozpocet_reko: null, predpokladana_cena: null, prodejni_cena: null, datum_koupe: null,
+    datum_prodeje: null, stitky: [], poznamky: null, created_at: "" } as Byt;
+  return navrhProdeje(db, fiktivni, marze);
+}
+
+export interface Tah {
+  uroven: "akce" | "tip";
+  text: string;
+  bytId?: string;
+  klientId?: string;
+}
+
+/** Doporučené tahy pro tabuli Obchody. */
+export function doporuceneTahy(db: DB): Tah[] {
+  const out: Tah[] = [];
+  // úvěr každého klienta se rozděluje postupně (jeden klient = jeden byt v návrhu), dražší byty první
+  const pouzito = new Set<string>();
+  const byty = db.byty
+    .filter((b) => jeAktivni(b) && ["koupeno", "rekonstrukce", "prodej", "rezervace"].includes(b.faze))
+    .map((b) => ({ b, n: navrhProdeje(db, b) }))
+    .sort((a, c) => c.n.cena - a.n.cena);
+  for (const { b, n } of byty) {
+    const vlastnik = b.klient_id ? db.klienti.find((k) => k.id === b.klient_id) : null;
+    const k1 = n.kandidati.find((k) => !pouzito.has(k.klient.id));
+    if (k1) pouzito.add(k1.klient.id);
+    if (k1)
+      out.push({ uroven: "akce", bytId: b.id, klientId: k1.klient.id,
+        text: `${nazevBytu(b)} (${vlastnik ? jmenoKlienta(vlastnik) : "firma"}) → kupec ${jmenoKlienta(k1.klient)} za ${kcT(n.cena)} (+${Math.round((n.marze ?? 0) * 100)} %, zisk ${kcT(n.zisk)}). Z úvěru zbude ${kcT(k1.poNakupu)}.${n.omezenoOdhadem ? " Cena je omezená odhadem banky." : ""}` });
+    else if (n.cena > 0)
+      out.push({ uroven: "tip", bytId: b.id, text: `${nazevBytu(b)}: nikdo nemá volný úvěr ${kcT(n.cena)}. Vyřídit úvěr dalšímu klientovi, nebo prodat mimo.` });
+  }
+  for (const x of navrhNakupu(db).filter((x) => x.volny && !pouzito.has(x.klient.id)).slice(0, 4))
+    out.push({ uroven: "tip", klientId: x.klient.id, text: `${jmenoKlienta(x.klient)}: volný úvěr ${kcT(x.zbyva)} → kup byt do ${kcT(x.kupitDo)} a prodej ho tomuto klientovi za ~${kcT(x.prodatZa)}.` });
+  return out;
 }
