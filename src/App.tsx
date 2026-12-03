@@ -6,26 +6,43 @@ import { StoreProvider } from "@/lib/store";
 import { prihlasen } from "@/lib/db";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
+// Když po aktualizaci webu chybí starý soubor stránky, obnovíme stránku (jednou) místo zaseknutí.
+function sObnovou<T>(f: () => Promise<T>): Promise<T> {
+  return f().catch((e) => {
+    try {
+      const k = "stado-reload";
+      if (Date.now() - Number(sessionStorage.getItem(k) ?? 0) > 10_000) {
+        sessionStorage.setItem(k, String(Date.now()));
+        window.location.reload();
+        return new Promise<T>(() => {});
+      }
+    } catch {
+      /* bez sessionStorage */
+    }
+    throw e;
+  });
+}
+
 const nactiPrehled = () => import("@/pages/Prehled");
-const Prehled = lazy(nactiPrehled);
+const Prehled = lazy(() => sObnovou(nactiPrehled));
 const nactiNastenka = () => import("@/pages/Nastenka");
-const Nastenka = lazy(nactiNastenka);
+const Nastenka = lazy(() => sObnovou(nactiNastenka));
 const nactiInvestori = () => import("@/pages/Investori");
-const Investori = lazy(nactiInvestori);
+const Investori = lazy(() => sObnovou(nactiInvestori));
 const nactiInvestorDetail = () => import("@/pages/InvestorDetail");
-const InvestorDetail = lazy(nactiInvestorDetail);
+const InvestorDetail = lazy(() => sObnovou(nactiInvestorDetail));
 const nactiVypis = () => import("@/pages/Vypis");
-const Vypis = lazy(nactiVypis);
+const Vypis = lazy(() => sObnovou(nactiVypis));
 const nactiByty = () => import("@/pages/Byty");
-const Byty = lazy(nactiByty);
+const Byty = lazy(() => sObnovou(nactiByty));
 const nactiBytDetail = () => import("@/pages/BytDetail");
-const BytDetail = lazy(nactiBytDetail);
+const BytDetail = lazy(() => sObnovou(nactiBytDetail));
 const nactiKlienti = () => import("@/pages/Klienti");
-const Klienti = lazy(nactiKlienti);
+const Klienti = lazy(() => sObnovou(nactiKlienti));
 const nactiKlientDetail = () => import("@/pages/KlientDetail");
-const KlientDetail = lazy(nactiKlientDetail);
+const KlientDetail = lazy(() => sObnovou(nactiKlientDetail));
 const nactiDostihy = () => import("@/pages/Dostihy");
-const Dostihy = lazy(nactiDostihy);
+const Dostihy = lazy(() => sObnovou(nactiDostihy));
 
 export default function App() {
   const [stav, setStav] = useState<"?" | "ano" | "ne">("?");
