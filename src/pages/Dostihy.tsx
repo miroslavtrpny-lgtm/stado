@@ -194,8 +194,8 @@ export default function Dostihy() {
                     }}>
                     <div className="absolute left-0 top-0 h-0 w-0" style={{ transformStyle: "preserve-3d", transform: `rotateX(-${NAKLON}deg)`, transformOrigin: "0 0" }}>
                       <div className="absolute bottom-0 right-0 flex flex-col items-end">
-                        <div className={cn("mb-0.5 max-w-[96px] truncate rounded-full sm:max-w-[150px] px-1.5 py-px text-[10px] font-bold text-white shadow", faze === "cil" && misto === 0 && "ring-2 ring-yellow-300")} style={{ background: z.dres }}>
-                          {faze === "cil" && misto < 3 ? MEDAILE[misto] + " " : ""}{z.jmeno}
+                        <div className={cn("mb-0.5 max-w-[96px] truncate rounded-full sm:max-w-[150px] px-1.5 py-px text-[10px] font-bold text-white shadow", faze === "cil" && misto === 0 && (z.h ?? 0) > 0 && "ring-2 ring-yellow-300")} style={{ background: z.dres }}>
+                          {faze === "cil" && misto < 3 && (z.h ?? 0) > 0 ? MEDAILE[misto] + " " : ""}{z.jmeno}
                         </div>
                         <div className="relative">
                           {faze === "bezi" && <div className="prach absolute -left-1 bottom-0"><span /><span style={{ animationDelay: ".2s", left: 6 }} /><span style={{ animationDelay: ".4s", left: 2 }} /></div>}
