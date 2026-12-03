@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { bytRozdeleni, odhadBytu, dnes, jmenoInvestora, jmenoKlienta, klientStav, nakupniZaklad, navrhProdeje, nazevBytu } from "@/lib/calc";
 import type { Byt } from "@/lib/types";
-import { kc, pct } from "@/lib/format";
+import { kc, parseCastka, pct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -14,11 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 
 const MIMO = "__mimo__";
-const num = (s: string) => {
-  const n = Number(s.replace(/[^\d-]/g, ""));
-  return Number.isFinite(n) ? n : 0;
-};
-const fmt = (n: number) => (n ? Math.round(n).toLocaleString("cs-CZ") : "");
+const num = (s: string) => parseCastka(s) ?? 0;
+// do pole vkládáme čisté číslo bez mezer – při psaní se nic nepřeformátovává (kurzor neskáče)
+const fmt = (n: number) => (n ? String(Math.round(n)) : "");
 
 export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: {
   byt: Byt | null;
@@ -128,16 +126,17 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
 
           <div className="space-y-1.5">
             <Label>Cena</Label>
-            <Input inputMode="numeric" className="num text-base font-semibold" value={cena} onChange={(e) => setCena(fmt(num(e.target.value)))} />
+            <Input autoComplete="off" placeholder="např. 1500000 nebo 1,5 mil" className="num text-base font-semibold" value={cena} onChange={(e) => setCena(e.target.value)} />
+            {cena.trim() && <p className={cn("num text-xs", parseCastka(cena) == null ? "font-medium text-bad" : "text-muted-foreground")}>{parseCastka(cena) == null ? "Nerozumím číslu" : `= ${kc(parseCastka(cena))}`}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Odhad teď (Valo)</Label>
-              <Input inputMode="numeric" className="num" placeholder="nepovinné" value={odhad} onChange={(e) => setOdhad(fmt(num(e.target.value)))} />
+              <Input className="num" placeholder="nepovinné" value={odhad} onChange={(e) => setOdhad(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label>Odhad po reko</Label>
-              <Input inputMode="numeric" className="num" placeholder="nepovinné" value={odhadReko} onChange={(e) => setOdhadReko(fmt(num(e.target.value)))} />
+              <Input className="num" placeholder="nepovinné" value={odhadReko} onChange={(e) => setOdhadReko(e.target.value)} />
             </div>
           </div>
           {o.platny != null && (
@@ -163,7 +162,7 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label>Klientovi ({prodavajici.prijmeni})</Label>
-                    <Input inputMode="numeric" className="num" value={klientovi} onChange={(e) => setKlientovi(fmt(num(e.target.value)))} />
+                    <Input className="num" value={klientovi} onChange={(e) => setKlientovi(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
                     <Label>Firmě</Label>

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { CIL_MARZE, dnes, doporuceneTahy, jeAktivni, jmenoKlienta, kapitalFirmy, klientStav, nakupniZaklad, navrhProdeje, nazevBytu, planNovehoBytu, vlastnikBytu } from "@/lib/calc";
 import { BYT_FAZE, type Byt } from "@/lib/types";
-import { kc, kcKratce } from "@/lib/format";
+import { kc, kcKratce, parseCastka } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/common";
 import { ProdejDialog } from "@/components/ProdejDialog";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
@@ -50,7 +50,7 @@ export default function Obchody() {
 
   const kf = kapitalFirmy(db);
   const tahy = useMemo(() => doporuceneTahy(db), [db]);
-  const nakupCislo = Number(nakup.replace(/\D/g, "")) || 0;
+  const nakupCislo = parseCastka(nakup) ?? 0;
   const plan = useMemo(() => (nakupCislo > 0 ? planNovehoBytu(db, nakupCislo, marze) : null), [db, nakupCislo, marze]);
 
   if (nacita) return null;
@@ -126,7 +126,7 @@ export default function Obchody() {
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <div className="text-xs font-medium text-muted-foreground">Koupit za</div>
-              <Input inputMode="numeric" className="num w-36 font-semibold" value={nakup} onChange={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); setNakup(n ? n.toLocaleString("cs-CZ") : ""); }} />
+              <Input autoComplete="off" className="num w-40 font-semibold" value={nakup} placeholder="např. 800000" onChange={(e) => setNakup(e.target.value)} />
             </div>
             <div className="min-w-40 flex-1 space-y-1">
               <div className="flex justify-between text-xs font-medium text-muted-foreground"><span>Marže firmy</span><span className="num font-bold text-foreground">{Math.round(marze * 100)} %</span></div>

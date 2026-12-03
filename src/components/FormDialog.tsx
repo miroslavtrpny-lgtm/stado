@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { StitkyEditor } from "@/components/common";
 import { cn } from "@/lib/utils";
+import { kc, parseCastka } from "@/lib/format";
 
 export type Field =
   | { key: string; label: string; type: "text" | "date" | "email" | "tel"; placeholder?: string; full?: boolean; required?: boolean; help?: string }
@@ -21,10 +22,10 @@ export type Field =
 
 type Values = Record<string, unknown>;
 
-function fmtMoney(v: unknown): string {
-  if (v == null || v === "") return "";
-  const n = Number(String(v).replace(/\s/g, ""));
-  return Number.isFinite(n) ? n.toLocaleString("cs-CZ") : String(v);
+/** Hodnota do pole: číslo bez formátování (žádné mezery → kurzor neskáče), text tak, jak ho uživatel píše. */
+function doPole(v: unknown): string {
+  if (v == null) return "";
+  return String(v);
 }
 
 export function FormDialog({
@@ -43,8 +44,9 @@ export function FormDialog({
 }) {
   const [v, setV] = useState<Values>(initial);
   const [ukladam, setUkladam] = useState(false);
+  const [chyba, setChyba] = useState<string | null>(null);
   useEffect(() => {
-    if (open) setV(initial);
+    if (open) { setV(initial); setChyba(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const set = (k: string, val: unknown) => setV((p) => ({ ...p, [k]: val }));
@@ -55,9 +57,13 @@ export function FormDialog({
     const out: Values = { ...v };
     for (const f of list) {
       if (f.type === "money" || f.type === "number") {
-        const raw = String(v[f.key] ?? "").replace(/\s/g, "").replace(/ /g, "").replace(",", ".");
-        out[f.key] = raw === "" ? null : Number(raw);
-        if (raw !== "" && !Number.isFinite(out[f.key] as number)) return;
+        const raw = String(v[f.key] ?? "").trim();
+        const n = parseCastka(raw);
+        if (raw !== "" && n == null) {
+          setChyba(`„${f.label}“: nerozumím číslu „${raw}“.`);
+          return;
+        }
+        out[f.key] = n;
       }
       if (["text", "date", "email", "tel", "textarea"].includes(f.type)) {
         const s = String(v[f.key] ?? "").trim();
@@ -107,18 +113,29 @@ export function FormDialog({
                     ) : f.type === "tags" ? (
                       <StitkyEditor value={(v[f.key] as string[]) ?? []} onChange={(x) => set(f.key, x)} navrhy={f.navrhy} />
                     ) : f.type === "money" || f.type === "number" ? (
-                      <div className="relative">
-                        <Input
-                          id={id}
-                          inputMode="decimal"
-                          required={f.required}
-                          placeholder={f.placeholder}
-                          value={f.type === "money" ? fmtMoney(v[f.key]) : String(v[f.key] ?? "")}
-                          onChange={(e) => set(f.key, e.target.value.replace(/[^\d,.-]/g, ""))}
-                          className="num pr-10"
-                        />
-                        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">{f.type === "money" ? "Kč" : f.suffix}</span>
-                      </div>
+                      <>
+                        <div className="relative">
+                          <Input
+                            id={id}
+                            type="text"
+                            autoComplete="off"
+                            required={f.required}
+                            placeholder={f.placeholder ?? (f.type === "money" ? "např. 1100000 nebo 1,1 mil" : "")}
+                            value={doPole(v[f.key])}
+                            onChange={(e) => { set(f.key, e.target.value); setChyba(null); }}
+                            className="num pr-12"
+                          />
+                          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">{f.type === "money" ? "Kč" : f.suffix}</span>
+                        </div>
+                        {f.type === "money" && (() => {
+                          const raw = doPole(v[f.key]).trim();
+                          if (!raw) return null;
+                          const n = parseCastka(raw);
+                          return n == null
+                            ? <p className="text-xs font-medium text-bad">Nerozumím číslu</p>
+                            : <p className="num text-xs text-muted-foreground">= {kc(n)}</p>;
+                        })()}
+                      </>
                     ) : (
                       <Input id={id} type={f.type} required={f.required} placeholder={f.placeholder} value={String(v[f.key] ?? "")} onChange={(e) => set(f.key, e.target.value)} />
                     )}
@@ -129,6 +146,7 @@ export function FormDialog({
             );
           })}
           {extra && <div className="col-span-full">{extra(v, set)}</div>}
+          {chyba && <p className="col-span-full text-sm font-medium text-bad">{chyba}</p>}
           <DialogFooter className="col-span-full mt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Zrušit</Button>
             <Button type="submit" disabled={ukladam}>{ukladam ? "Ukládám…" : submitLabel}</Button>

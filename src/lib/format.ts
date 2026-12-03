@@ -37,3 +37,24 @@ export function sklon(n: number, jeden: string, dva: string, pet: string): strin
   const a = Math.abs(n);
   return `${n} ${a === 1 ? jeden : a >= 2 && a <= 4 ? dva : pet}`;
 }
+
+/**
+ * Částka z volného textu: „1 100 000“, „1100000“, „1,1 mil“, „1.1m“, „800 tis“, „800k“, „1 100 000 Kč“.
+ * Prázdné / nesmysl → null.
+ */
+export function parseCastka(vstup: string | number | null | undefined): number | null {
+  if (vstup == null) return null;
+  if (typeof vstup === "number") return Number.isFinite(vstup) ? vstup : null;
+  let t = vstup.toLowerCase().replace(/ | /g, " ").replace(/kč|czk/g, "").trim();
+  if (!t) return null;
+  let nasobek = 1;
+  if (/(mil|mio|m)\.?$/.test(t)) { nasobek = 1_000_000; t = t.replace(/(mil|mio|m)\.?$/, ""); }
+  else if (/(tis|k)\.?$/.test(t)) { nasobek = 1_000; t = t.replace(/(tis|k)\.?$/, ""); }
+  t = t.replace(/\s/g, "");
+  // „1.100.000“ nebo „1,100,000“ = oddělovače tisíců; „1,5“ / „1.5“ = desetinná čárka
+  if (/^\d{1,3}([.,]\d{3})+$/.test(t)) t = t.replace(/[.,]/g, "");
+  else t = t.replace(",", ".");
+  if (!/^-?\d*\.?\d+$/.test(t)) return null;
+  const n = Number(t) * nasobek;
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
