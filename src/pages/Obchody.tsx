@@ -134,7 +134,8 @@ export default function Obchody() {
             </div>
             <div className="min-w-40 flex-1 space-y-1">
               <div className="flex justify-between text-xs font-medium text-muted-foreground"><span>Marže firmy</span><span className="num font-bold text-foreground">{Math.round(marze * 100)} %</span></div>
-              <input type="range" min={0.2} max={0.6} step={0.01} value={marze} onChange={(e) => setMarze(Number(e.target.value))} className="w-full accent-[var(--primary)]" />
+              <input type="range" min={0.1} max={1.2} step={0.01} value={marze} onChange={(e) => setMarze(Number(e.target.value))} className="w-full accent-[var(--primary)]" />
+              <div className="flex justify-between text-[10px] text-muted-foreground"><span>10 %</span><span>cíl 30–40 %</span><span>120 %</span></div>
             </div>
           </div>
           {plan && nakupCislo > 0 && (
@@ -146,6 +147,10 @@ export default function Obchody() {
               {plan.kandidati.length ? (
                 <>
                   <div className="text-xs font-medium text-muted-foreground">Kdo ho může koupit (doporučený první):</div>
+                  <p className="text-[11px] leading-snug text-muted-foreground">
+                    Pořadí: <b>1.</b> jen kdo má dost <b>schváleného</b> volného úvěru · <b>2.</b> přednost má, kdo ještě <b>nemá byt</b> (ať se úvěry nefláká) ·
+                    <b> 3.</b> pak ten, komu úvěr stačí <b>nejtěsněji</b> – velké úvěry šetříme na dražší byty. Domluvený kupec (štítek „kupec: …“) má přednost před všemi.
+                  </p>
                   <div className="flex flex-wrap gap-1.5">
                     {plan.kandidati.map((x, i) => (
                       <span key={x.klient.id} className={cn("rounded-lg border px-2 py-1 text-xs", i === 0 && "border-primary bg-accent font-semibold")}>
