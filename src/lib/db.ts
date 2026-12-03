@@ -131,8 +131,17 @@ export async function prihlasit(email: string, heslo: string): Promise<string | 
     sessionStorage.setItem(DEMO_SESSION, "1");
     return null;
   }
-  const { error } = await supabase.auth.signInWithPassword({ email, password: heslo });
-  return error ? "Špatný e-mail nebo heslo." : null;
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password: heslo });
+    if (!error) return null;
+    const m = error.message.toLowerCase();
+    if (error.status === 429 || m.includes("rate")) return "Moc pokusů za sebou – počkej minutu a zkus to znovu.";
+    if (m.includes("email not confirmed")) return "E-mail ještě není potvrzený.";
+    if (m.includes("invalid")) return "Špatný e-mail nebo heslo.";
+    return `Přihlášení se nepovedlo: ${error.message}`;
+  } catch {
+    return "Nepodařilo se připojit – zkontroluj internet.";
+  }
 }
 
 export async function odhlasit() {

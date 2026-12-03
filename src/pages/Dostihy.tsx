@@ -218,8 +218,8 @@ export default function Dostihy() {
                 if (!z) return <div key={idx} />;
                 const vyska = idx === 0 ? "h-24" : idx === 1 ? "h-16" : "h-11";
                 return (
-                  <button key={z.id} onClick={() => setVyber(z)} className="flex flex-col items-center text-center">
-                    <Kun skin={z.skin} dres={z.dres} velikost={idx === 0 ? 92 : 72} />
+                  <button key={z.id} onClick={() => setVyber(z)} className="flex min-w-0 flex-col items-center text-center">
+                    <Kun skin={z.skin} dres={z.dres} velikost={uzky ? (idx === 0 ? 70 : 56) : idx === 0 ? 92 : 72} className="h-auto max-w-full" />
                     <div className="mt-1 line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">{MEDAILE[idx]} {z.jmeno}</div>
                     <div className="num text-xs text-muted-foreground">{z.h == null ? "–" : m.format(z.h)}</div>
                     <div className={cn("mt-2 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-1.5 text-lg font-black", vyska)}

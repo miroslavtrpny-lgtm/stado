@@ -58,11 +58,11 @@ export default function Nastenka() {
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Tabs value={pohled} onValueChange={(v) => { setSp({ p: v }); setStitek("vse"); }}>
+        <Tabs className="max-w-full" value={pohled} onValueChange={(v) => { setSp({ p: v }); setStitek("vse"); }}>
           <TabsList>
             <TabsTrigger value="byty">Byty</TabsTrigger>
             <TabsTrigger value="investori">Investoři</TabsTrigger>
-            <TabsTrigger value="klienti">Úvěroví klienti</TabsTrigger>
+            <TabsTrigger value="klienti"><span className="sm:hidden">Klienti</span><span className="hidden sm:inline">Úvěroví klienti</span></TabsTrigger>
           </TabsList>
         </Tabs>
         <div className="relative min-w-40 flex-1 sm:max-w-64">

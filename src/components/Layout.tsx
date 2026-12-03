@@ -26,7 +26,7 @@ export function Logo() {
 
 export default function Layout({ onLogout }: { onLogout: () => void }) {
   const nav = useNavigate();
-  const { obnovit } = useStore();
+  const { obnovit, chybaNacteni } = useStore();
   const logout = async () => {
     await odhlasit();
     onLogout();
@@ -51,6 +51,12 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
             </NavLink>
           ))}
         </nav>
+        {chybaNacteni && (
+          <div className="flex items-center justify-center gap-3 border-b bg-bad/10 px-4 py-2 text-sm font-medium text-bad">
+            <span>Data se nepodařilo načíst: {chybaNacteni}</span>
+            <button onClick={() => void obnovit()} className="rounded-md border border-bad/40 px-2 py-0.5 text-xs font-semibold hover:bg-bad/10">Zkusit znovu</button>
+          </div>
+        )}
         {DEMO && (
           <button onClick={async () => { resetDemo(); await obnovit(); }} className="mb-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs text-muted-foreground hover:bg-muted">
             <RotateCcw className="size-3.5" /> Obnovit ukázková data

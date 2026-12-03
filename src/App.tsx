@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { StoreProvider } from "@/lib/store";
-import { prihlasen } from "@/lib/db";
+import { prihlasen, supabase } from "@/lib/db";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
 // Když po aktualizaci webu chybí starý soubor stránky, obnovíme stránku (jednou) místo zaseknutí.
@@ -50,6 +50,11 @@ export default function App() {
   const [stav, setStav] = useState<"?" | "ano" | "ne">("?");
   useEffect(() => {
     prihlasen().then((p) => setStav(p ? "ano" : "ne"));
+    // odhlášení jinde / vypršení relace → zpět na přihlášení
+    const sub = supabase?.auth.onAuthStateChange((udalost, session) => {
+      if (udalost === "SIGNED_OUT" || (udalost === "TOKEN_REFRESHED" && !session)) setStav("ne");
+    });
+    return () => sub?.data.subscription.unsubscribe();
   }, []);
 
   // po přihlášení v klidu stáhnout všechny stránky → přepínání bez „Načítám…“
@@ -72,7 +77,7 @@ export default function App() {
 
   return (
     <TooltipProvider>
-      <StoreProvider>
+      <StoreProvider onOdhlaseni={() => setStav("ne")}>
         <HashRouter>
           <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Načítám…</div>}>
           <Routes>

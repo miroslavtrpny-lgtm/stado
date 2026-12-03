@@ -44,9 +44,11 @@ function KartaDoporuceni({ d }: { d: Doporuceni }) {
 }
 
 export default function Prehled() {
-  const { db, nacita } = useStore();
+  const { db, nacita, chybaNacteni } = useStore();
   const [vse, setVse] = useState(false);
   if (nacita) return <div className="text-sm text-muted-foreground">Načítám…</div>;
+  if (chybaNacteni && !db.byty.length && !db.klienti.length && !db.investori.length)
+    return <Prazdne>Data se nepodařilo načíst ({chybaNacteni}). Zkus „Zkusit znovu“ nahoře.</Prazdne>;
   const p = prehled(db);
   const dop = doporuceni(db);
   const zf = ziskFirmy(db);
