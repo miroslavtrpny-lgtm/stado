@@ -6,22 +6,41 @@ import { StoreProvider } from "@/lib/store";
 import { prihlasen } from "@/lib/db";
 import Layout from "@/components/Layout";
 import Login from "@/pages/Login";
-const Prehled = lazy(() => import("@/pages/Prehled"));
-const Nastenka = lazy(() => import("@/pages/Nastenka"));
-const Investori = lazy(() => import("@/pages/Investori"));
-const InvestorDetail = lazy(() => import("@/pages/InvestorDetail"));
-const Vypis = lazy(() => import("@/pages/Vypis"));
-const Byty = lazy(() => import("@/pages/Byty"));
-const BytDetail = lazy(() => import("@/pages/BytDetail"));
-const Klienti = lazy(() => import("@/pages/Klienti"));
-const KlientDetail = lazy(() => import("@/pages/KlientDetail"));
-const Dostihy = lazy(() => import("@/pages/Dostihy"));
+const nactiPrehled = () => import("@/pages/Prehled");
+const Prehled = lazy(nactiPrehled);
+const nactiNastenka = () => import("@/pages/Nastenka");
+const Nastenka = lazy(nactiNastenka);
+const nactiInvestori = () => import("@/pages/Investori");
+const Investori = lazy(nactiInvestori);
+const nactiInvestorDetail = () => import("@/pages/InvestorDetail");
+const InvestorDetail = lazy(nactiInvestorDetail);
+const nactiVypis = () => import("@/pages/Vypis");
+const Vypis = lazy(nactiVypis);
+const nactiByty = () => import("@/pages/Byty");
+const Byty = lazy(nactiByty);
+const nactiBytDetail = () => import("@/pages/BytDetail");
+const BytDetail = lazy(nactiBytDetail);
+const nactiKlienti = () => import("@/pages/Klienti");
+const Klienti = lazy(nactiKlienti);
+const nactiKlientDetail = () => import("@/pages/KlientDetail");
+const KlientDetail = lazy(nactiKlientDetail);
+const nactiDostihy = () => import("@/pages/Dostihy");
+const Dostihy = lazy(nactiDostihy);
 
 export default function App() {
   const [stav, setStav] = useState<"?" | "ano" | "ne">("?");
   useEffect(() => {
     prihlasen().then((p) => setStav(p ? "ano" : "ne"));
   }, []);
+
+  // po přihlášení v klidu stáhnout všechny stránky → přepínání bez „Načítám…“
+  useEffect(() => {
+    if (stav !== "ano") return;
+    const vse = () => [nactiPrehled, nactiNastenka, nactiInvestori, nactiInvestorDetail, nactiVypis, nactiByty, nactiBytDetail, nactiKlienti, nactiKlientDetail, nactiDostihy].forEach((f) => f().catch(() => {}));
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    if (ric) ric(vse);
+    else setTimeout(vse, 1200);
+  }, [stav]);
 
   if (stav === "?") return null;
   if (stav === "ne")

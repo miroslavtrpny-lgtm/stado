@@ -173,8 +173,9 @@ export default function Nastenka() {
     return (
       <div className="space-y-1.5">
         <div className="font-medium">{jmenoKlienta(k)}</div>
-        <div className="num text-xs">Úvěr {kcKratce(s.vyse)} · zbývá <span className={s.zbyva > 0 ? "text-good" : ""}>{kcKratce(s.zbyva)}</span></div>
-        <div className="text-xs text-muted-foreground">{[k.banka, k.mesto].filter(Boolean).join(" · ")}</div>
+        <div className="num text-xs">Schváleno {kcKratce(s.vyse)} · zbývá <span className={s.zbyva > 0 ? "text-good" : ""}>{kcKratce(s.zbyva)}</span></div>
+        {s.ceka > 0 && <div className="num text-xs font-semibold text-warn">Čeká se na {kcKratce(s.ceka)}</div>}
+        <div className="text-xs text-muted-foreground">{[...new Set(s.uvery.map((u) => u.banka).filter(Boolean))].concat(k.mesto ? [k.mesto] : []).join(" · ")}</div>
         <Stitky items={k.stitky} />
       </div>
     );

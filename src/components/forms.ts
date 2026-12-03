@@ -1,5 +1,5 @@
 import type { Field } from "./FormDialog";
-import { BYT_FAZE, INVESTOR_FAZE, KLIENT_FAZE, UCEL_NAZEV, type Byt, type DB, type Investor, type Klient } from "@/lib/types";
+import { BYT_FAZE, INVESTOR_FAZE, KLIENT_FAZE, UCEL_NAZEV, UVER_STAV, type Byt, type DB, type Investor, type Klient } from "@/lib/types";
 import { dnes } from "@/lib/calc";
 
 export function vsechnyStitky(rows: { stitky: string[] }[]): string[] {
@@ -117,11 +117,7 @@ export function klientFields(db: DB): Field[] {
     { key: "ulice", label: "Ulice a č. p.", type: "text", full: true },
     { key: "mesto", label: "Město", type: "text" },
     { key: "psc", label: "PSČ", type: "text" },
-    { key: "s1", type: "section", label: "Úvěr" },
-    { key: "banka", label: "Banka", type: "text" },
-    { key: "vyse_uveru", label: "Výše úvěru", type: "money" },
-    { key: "datum_schvaleni", label: "Schváleno dne", type: "date" },
-    { key: "faze", label: "Fáze", type: "select", options: KLIENT_FAZE.map((f) => ({ value: f.id, label: f.nazev })) },
+    { key: "faze", label: "Fáze", type: "select", options: KLIENT_FAZE.map((f) => ({ value: f.id, label: f.nazev })), full: true, help: "Úvěry (i víc) přidáš v detailu klienta." },
     { key: "stitky", label: "Štítky", type: "tags", navrhy: vsechnyStitky(db.klienti) },
     { key: "poznamky", label: "Poznámky", type: "textarea" },
   ];
@@ -133,3 +129,11 @@ export function ocistit<T>(v: Record<string, unknown>): Partial<T> {
   for (const [k, x] of Object.entries(v)) if (!/^s\d$/.test(k)) out[k] = x;
   return out as Partial<T>;
 }
+
+export const uverFields: Field[] = [
+  { key: "banka", label: "Banka", type: "text", placeholder: "Česká spořitelna, ČSOB, Hypoteční…" },
+  { key: "castka", label: "Výše úvěru", type: "money", required: true },
+  { key: "stav", label: "Stav", type: "select", options: UVER_STAV.map((u) => ({ value: u.id, label: u.nazev })) },
+  { key: "datum", label: "Datum (podání / schválení)", type: "date" },
+  { key: "poznamka", label: "Poznámka", type: "text", full: true },
+];

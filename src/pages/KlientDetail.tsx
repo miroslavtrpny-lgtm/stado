@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Lightbulb, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Banknote, Hourglass, Landmark, Lightbulb, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { bytNaklady, jeAktivni, jmenoKlienta, klientskyFlip, klientStav, nazevBytu } from "@/lib/calc";
-import { BYT_FAZE, KLIENT_FAZE, type Byt, type Klient } from "@/lib/types";
+import { bytNaklady, dnes, jeAktivni, jmenoKlienta, klientskyFlip, klientStav, nazevBytu } from "@/lib/calc";
+import { BYT_FAZE, KLIENT_FAZE, UVER_STAV, type Byt, type Klient, type Uver } from "@/lib/types";
 import { datum, kc } from "@/lib/format";
 import { FazeBadge, PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/FormDialog";
-import { bytFields, klientFields, novyByt, ocistit } from "@/components/forms";
+import { bytFields, klientFields, novyByt, ocistit, uverFields } from "@/components/forms";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export default function KlientDetail() {
@@ -18,6 +19,7 @@ export default function KlientDetail() {
   const [edit, setEdit] = useState(false);
   const [novyBytOpen, setNovyByt] = useState(false);
   const [del, setDel] = useState(false);
+  const [uver, setUver] = useState<Partial<Uver> | null>(null);
 
   const k = db.klienti.find((x) => x.id === id);
   if (nacita) return null;
@@ -36,22 +38,51 @@ export default function KlientDetail() {
   return (
     <div className="space-y-6">
       <Link to="/klienti" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Úvěroví klienti</Link>
-      <PageHeader title={jmenoKlienta(k)} sub={<span className="flex flex-wrap items-center gap-2"><FazeBadge {...f} /> {k.banka} <Stitky items={k.stitky} /></span>}>
+      <PageHeader title={jmenoKlienta(k)} sub={<span className="flex flex-wrap items-center gap-2"><FazeBadge {...f} /> <Stitky items={k.stitky} /></span>}>
         <Button variant="outline" onClick={() => setEdit(true)}><Pencil className="size-4" /> Upravit</Button>
         <Button variant="ghost" size="icon" onClick={() => setDel(true)} aria-label="Smazat"><Trash2 className="size-4" /></Button>
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Výše úvěru" value={kc(s.vyse)} sub={k.datum_schvaleni ? `schváleno ${datum(k.datum_schvaleni)}` : undefined} />
-        <div className="rounded-xl border bg-card p-4">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Zbývá z úvěru</div>
-          <div className={cn("num mt-1 text-xl font-semibold sm:text-2xl", s.zbyva > 0 && "text-good", s.zbyva < 0 && "text-bad")}>{kc(s.zbyva)}</div>
+        <Stat icon={Landmark} barva="var(--good)" zvyraznit label="Schválené úvěry" value={kc(s.vyse)} tone="good" sub={`${s.uvery.filter((u) => u.stav === "schvalen").length || (s.vyse ? 1 : 0)}× schválen`} />
+        <div className="min-w-0 rounded-xl border bg-card p-3.5 sm:p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Zbývá ze schválených</div>
+          <div className={cn("num mt-2 truncate text-lg font-bold sm:text-xl", s.zbyva > 0 && "text-good", s.zbyva < 0 && "text-bad")}>{kc(s.zbyva)}</div>
           <div className="mt-2"><Progress value={s.vyuzito} max={s.vyse} /></div>
           <div className="mt-1 text-xs text-muted-foreground">využito {kc(s.vyuzito)} v rozjetých bytech</div>
         </div>
-        <Stat label="Naše poplatky" value={kc(s.poplatky)} tone="good" sub="z prodaných flipů" />
-        <Stat label="Klient vydělal" value={kc(s.ziskKlienta)} />
+        <Stat icon={Hourglass} barva="#d97706" zvyraznit={s.ceka > 0} label="Čeká se" value={kc(s.ceka)} sub={s.zamitnuto ? `zamítnuto ${kc(s.zamitnuto)}` : "úvěry v řízení"} />
+        <Stat icon={Banknote} barva="#db2777" label="Naše poplatky" value={kc(s.poplatky)} sub={`klient vydělal ${kc(s.ziskKlienta)}`} />
       </div>
+
+      <Panel title={<span className="flex items-center gap-2"><Landmark className="size-4" /> Úvěry</span>} action={<Button size="sm" onClick={() => setUver({ stav: "ceka", datum: dnes() })}><Plus className="size-4" /> Úvěr</Button>}>
+        {s.uvery.length === 0 ? (
+          <Prazdne>{k.vyse_uveru ? `Evidovaný úvěr ${kc(k.vyse_uveru)} (starý záznam). Přidej ho jako úvěr, ať můžeš měnit stav.` : "Zatím žádný úvěr."}</Prazdne>
+        ) : (
+          <ul className="divide-y">
+            {s.uvery.map((u) => {
+              const st = UVER_STAV.find((x) => x.id === u.stav)!;
+              return (
+                <li key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                  <button className="min-w-0 flex-1 text-left" onClick={() => setUver(u)}>
+                    <div className="num text-sm font-semibold">{kc(u.castka)}</div>
+                    <div className="truncate text-xs text-muted-foreground">{[u.banka, u.datum && datum(u.datum), u.poznamka].filter(Boolean).join(" · ") || "bez banky"}</div>
+                  </button>
+                  <Select value={u.stav} onValueChange={(v) => void upravit("uvery", u.id, { stav: v as Uver["stav"] })}>
+                    <SelectTrigger className="h-8 w-36 border-0 font-semibold" style={{ background: `color-mix(in oklab, ${st.barva} 15%, transparent)`, color: st.barva }}>
+                      <span className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: st.barva }} />{st.nazev}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {UVER_STAV.map((x) => <SelectItem key={x.id} value={x.id}><span className="inline-block size-2 rounded-full" style={{ background: x.barva }} /> {x.nazev}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <button onClick={() => smazat("uvery", u.id)} className="p-1 text-muted-foreground hover:text-bad" aria-label="Smazat úvěr"><Trash2 className="size-3.5" /></button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
 
       {tipy.length > 0 && (
         <Panel title={<span className="flex items-center gap-2"><Lightbulb className="size-4 text-warn" /> Co s jeho zbývajícím úvěrem</span>}>
@@ -102,7 +133,6 @@ export default function KlientDetail() {
           <Radek label="Adresa">{[k.ulice, [k.psc, k.mesto].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null}</Radek>
           <Radek label="Rodné číslo">{k.rodne_cislo}</Radek>
           <Radek label="Datum narození">{k.datum_narozeni ? datum(k.datum_narozeni) : null}</Radek>
-          <Radek label="Banka">{k.banka}</Radek>
           {k.poznamky && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{k.poznamky}</p>}
         </Panel>
       </div>
@@ -111,7 +141,13 @@ export default function KlientDetail() {
         onSubmit={(v) => upravit("klienti", k.id, ocistit<Klient>(v))} />
       <FormDialog open={novyBytOpen} onOpenChange={setNovyByt} title="Nový byt klienta" wide fields={bytFields(db)} initial={novyByt({ financovani: "klient", klient_id: k.id })}
         onSubmit={async (v) => { const r = await vlozit("byty", ocistit<Byt>(v)); if (r) nav(`/byty/${r.id}`); return !!r; }} />
-      <Potvrdit open={del} onOpenChange={setDel} title="Smazat klienta?" text="Jeho byty zůstanou, jen bez přiřazeného klienta."
+      <FormDialog open={!!uver} onOpenChange={(o) => !o && setUver(null)} title={uver?.id ? "Upravit úvěr" : "Nový úvěr"} fields={uverFields} initial={uver ?? {}}
+        onSubmit={async (v) => {
+          const row = { banka: (v.banka as string) ?? null, castka: v.castka as number, stav: (v.stav as Uver["stav"]) ?? "ceka", datum: (v.datum as string) ?? null, poznamka: (v.poznamka as string) ?? null };
+          if (uver?.id) return upravit("uvery", uver.id, row);
+          return !!(await vlozit("uvery", { ...row, klient_id: k.id }));
+        }} />
+      <Potvrdit open={del} onOpenChange={setDel} title="Smazat klienta?" text="Smažou se i jeho úvěry. Jeho byty zůstanou, jen bez přiřazeného klienta."
         onConfirm={async () => { if (await smazat("klienti", k.id)) nav("/klienti"); }} />
     </div>
   );

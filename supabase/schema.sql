@@ -130,3 +130,21 @@ grant execute on function public.ping() to anon, authenticated;
 
 -- v1.1: vzhled koně v Dostizích
 alter table investori add column if not exists kun text;
+
+-- v1.2: víc úvěrů na klienta se stavem (čeká se / schválen / zamítnut) + kůň pro klienty
+create table if not exists uvery (
+  id uuid primary key default gen_random_uuid(),
+  klient_id uuid not null references klienti(id) on delete cascade,
+  banka text,
+  castka numeric not null check (castka >= 0),
+  stav text not null default 'ceka' check (stav in ('ceka','schvalen','zamitnut')),
+  datum date,
+  poznamka text,
+  created_at timestamptz not null default now()
+);
+alter table uvery enable row level security;
+drop policy if exists "prihlaseny" on uvery;
+create policy "prihlaseny" on uvery for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on uvery to authenticated;
+revoke all on uvery from anon;
+alter table klienti add column if not exists kun text;

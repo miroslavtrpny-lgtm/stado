@@ -1,10 +1,9 @@
-// Dostihy: investoři závodí jako koně na 3D dostihové dráze. Každý může mít svého koně (zlatý, diamantový…).
+// Dostihy: investoři i úvěroví klienti závodí jako koně na 3D dostihové dráze. Každý může mít svého koně (zlatý, diamantový…).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RotateCcw } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { investorStav, jmenoInvestora, type InvestorStav } from "@/lib/calc";
-import type { Investor } from "@/lib/types";
+import { investorStav, jmenoInvestora, jmenoKlienta, klientStav, type InvestorStav } from "@/lib/calc";
 import { kc, kcKratce, pct } from "@/lib/format";
 import { PageHeader, Prazdne } from "@/components/common";
 import { Kun, SKINY, skinPro } from "@/components/Kun";
@@ -16,14 +15,28 @@ import { cn } from "@/lib/utils";
 
 type Metrika = "ziskCelkem" | "zisk" | "vynos" | "roi" | "kapital" | "vklady";
 
-const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: InvestorStav) => number | null; format: (n: number) => string; procenta?: boolean }> = {
-  ziskCelkem: { nazev: "Zisk vč. rozjetých bytů", popis: "skutečný zisk + odhad z bytů, které ještě běží", hodnota: (s) => s.realizovanyZisk + s.ocekavanyZisk, format: kc },
-  zisk: { nazev: "Skutečný zisk", popis: "jen z prodaných bytů", hodnota: (s) => s.realizovanyZisk, format: kc },
-  vynos: { nazev: "Výnos p.a.", popis: "skutečný roční výnos (po 3 měsících od začátku)", hodnota: (s) => s.vynosPa, format: (n) => pct(n), procenta: true },
-  roi: { nazev: "ROI celkem", popis: "zisk ÷ vklady", hodnota: (s) => s.roi, format: (n) => pct(n), procenta: true },
-  kapital: { nazev: "Kapitál v poolu", popis: "vklady + reinvestovaný zisk", hodnota: (s) => s.kapital, format: kc },
-  vklady: { nazev: "Vloženo", popis: "kolik kdo poslal", hodnota: (s) => s.vklady, format: kc },
+type KlientStav = ReturnType<typeof klientStav>;
+
+const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: InvestorStav) => number | null; klient: (s: KlientStav) => number | null; format: (n: number) => string; procenta?: boolean }> = {
+  ziskCelkem: { nazev: "Zisk vč. rozjetých bytů", popis: "skutečný zisk + odhad z bytů, které ještě běží (u klienta jeho část po našem poplatku)", hodnota: (s) => s.realizovanyZisk + s.ocekavanyZisk, klient: (s) => s.ziskKlienta + s.ocekavanyZiskKlienta, format: kc },
+  zisk: { nazev: "Skutečný zisk", popis: "jen z prodaných bytů", hodnota: (s) => s.realizovanyZisk, klient: (s) => s.ziskKlienta, format: kc },
+  vynos: { nazev: "Výnos p.a.", popis: "skutečný roční výnos investora (klienti tu nemají data)", hodnota: (s) => s.vynosPa, klient: () => null, format: (n) => pct(n), procenta: true },
+  roi: { nazev: "ROI celkem", popis: "investor: zisk ÷ vklady · klient: zisk ÷ náklady prodaných bytů", hodnota: (s) => s.roi, klient: (s) => s.roi, format: (n) => pct(n), procenta: true },
+  kapital: { nazev: "Kapitál / schválený úvěr", popis: "investor: vklady + reinvestovaný zisk · klient: schválené úvěry", hodnota: (s) => s.kapital, klient: (s) => s.vyse, format: kc },
+  vklady: { nazev: "Vloženo / využitý úvěr", popis: "investor: kolik poslal · klient: kolik úvěru je v bytech", hodnota: (s) => s.vklady, klient: (s) => s.vyuzito, format: kc },
 };
+
+interface Zavodnik {
+  id: string;
+  tabulka: "investori" | "klienti";
+  jmeno: string;
+  odkaz: string;
+  created_at: string;
+  kun: string | null | undefined;
+  h: number | null;
+  dres: string;
+  skin: ReturnType<typeof skinPro>;
+}
 
 const DRESY = ["#e11d48", "#2563eb", "#16a34a", "#f59e0b", "#7c3aed", "#0891b2", "#db2777", "#65a30d", "#ea580c", "#4f46e5", "#0f766e", "#be123c"];
 const MEDAILE = ["🥇", "🥈", "🥉"];
@@ -34,9 +47,10 @@ export default function Dostihy() {
   const { db, nacita, upravit } = useStore();
   const [metrika, setMetrika] = useState<Metrika>("ziskCelkem");
   const [sFirmou, setSFirmou] = useState(false);
+  const [sKlienty, setSKlienty] = useState(true);
   const [start, setStart] = useState(0);
   const [faze, setFaze] = useState<"start" | "bezi" | "cil">("start");
-  const [vyber, setVyber] = useState<Investor | null>(null);
+  const [vyber, setVyber] = useState<Zavodnik | null>(null);
   const [uzky, setUzky] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
 
   useEffect(() => {
@@ -46,16 +60,21 @@ export default function Dostihy() {
   }, []);
 
   const m = METRIKY[metrika];
-  const zavodnici = useMemo(() => db.investori
-    .filter((i) => i.faze !== "ukonceno" && (sFirmou || !i.je_firma))
-    .map((i, idx) => {
-      const s = investorStav(i, db);
-      return { i, s, h: m.hodnota(s), dres: DRESY[idx % DRESY.length], skin: skinPro(i.id, i.kun) };
-    })
-    .sort((a, b) => (b.h ?? -Infinity) - (a.h ?? -Infinity)), [db, m, sFirmou]);
+  const zavodnici = useMemo<Zavodnik[]>(() => {
+    const inv = db.investori
+      .filter((i) => i.faze !== "ukonceno" && (sFirmou || !i.je_firma))
+      .map((i) => ({ id: i.id, tabulka: "investori" as const, jmeno: jmenoInvestora(i), odkaz: `/investori/${i.id}`, created_at: i.created_at, kun: i.kun, h: m.hodnota(investorStav(i, db)) }));
+    const kl = sKlienty
+      ? db.klienti.map((k) => ({ id: k.id, tabulka: "klienti" as const, jmeno: jmenoKlienta(k), odkaz: `/klienti/${k.id}`, created_at: k.created_at, kun: k.kun, h: m.klient(klientStav(k, db)) }))
+      : [];
+    return [...inv, ...kl]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((z, idx) => ({ ...z, dres: DRESY[idx % DRESY.length], skin: skinPro(z.id, z.kun) }))
+      .sort((a, b) => (b.h ?? -Infinity) - (a.h ?? -Infinity));
+  }, [db, m, sFirmou, sKlienty]);
 
   // dráhy podle pořadí v evidenci (ať kůň neskáče mezi dráhami při změně ukazatele)
-  const drahy = useMemo(() => [...zavodnici].sort((a, b) => a.i.created_at.localeCompare(b.i.created_at)), [zavodnici]);
+  const drahy = useMemo(() => [...zavodnici].sort((a, b) => a.created_at.localeCompare(b.created_at)), [zavodnici]);
   const max = Math.max(0, ...zavodnici.map((z) => z.h ?? 0));
 
   useEffect(() => {
@@ -66,7 +85,7 @@ export default function Dostihy() {
       t2 = window.setTimeout(() => setFaze("cil"), DOBA);
     }, 350);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [metrika, sFirmou, start, zavodnici.length]);
+  }, [metrika, sFirmou, sKlienty, start, zavodnici.length]);
 
   if (nacita) return null;
 
@@ -81,7 +100,7 @@ export default function Dostihy() {
     if (faze === "start" || h == null || h <= 0 || max <= 0) return START;
     return START + (h / max) * (CIL - START);
   };
-  const poradi = new Map(zavodnici.map((z, idx) => [z.i.id, idx]));
+  const poradi = new Map(zavodnici.map((z, idx) => [z.id, idx]));
 
   return (
     <div className="space-y-6">
@@ -91,7 +110,7 @@ export default function Dostihy() {
         .prach span{position:absolute;bottom:2px;width:10px;height:10px;border-radius:50%;background:#d6b48a;animation:prach .6s linear infinite}
       `}</style>
 
-      <PageHeader title="Dostihy" sub="Kdo z investorů vede? Klikni na koně v tabulce a vyber mu vzhled.">
+      <PageHeader title="Dostihy" sub="Kdo vede – investoři i úvěroví klienti? Klikni na koně v tabulce a vyber mu vzhled.">
         <Button variant="outline" onClick={() => setStart((x) => x + 1)}><RotateCcw className="size-4" /> Znovu odstartovat</Button>
       </PageHeader>
 
@@ -100,11 +119,12 @@ export default function Dostihy() {
           <SelectTrigger className="w-60"><SelectValue /></SelectTrigger>
           <SelectContent>{Object.entries(METRIKY).map(([k, v]) => <SelectItem key={k} value={k}>{v.nazev}</SelectItem>)}</SelectContent>
         </Select>
-        <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sFirmou} onCheckedChange={setSFirmou} /> Závodí i firma</label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sKlienty} onCheckedChange={setSKlienty} /> Úvěroví klienti</label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sFirmou} onCheckedChange={setSFirmou} /> Firma</label>
         <span className="text-xs text-muted-foreground">{m.popis}</span>
       </div>
 
-      {zavodnici.length === 0 ? <Prazdne>Zatím nikdo nezávodí – přidej investory.</Prazdne> : (
+      {zavodnici.length === 0 ? <Prazdne>Zatím nikdo nezávodí – přidej investory nebo úvěrové klienty.</Prazdne> : (
         <>
           {/* ======== 3D SCÉNA ======== */}
           <div className="relative -mx-4 overflow-hidden select-none sm:mx-0 sm:rounded-2xl sm:border" style={{ height: vyskaSceny, background: "linear-gradient(#5fb4f0 0%, #a9dcfb 22%, #dff3ff 34%)" }}>
@@ -132,7 +152,7 @@ export default function Dostihy() {
 
             {/* 3D plocha */}
             <div className="absolute inset-x-0 bottom-0" style={{ height: vyskaPlochy, perspective: uzky ? 700 : 1000, perspectiveOrigin: "50% -30%" }}>
-              <div className="absolute inset-0" style={{ transformStyle: "preserve-3d", transform: `rotateX(${NAKLON}deg)`, transformOrigin: "50% 100%" }}>
+              <div className="absolute inset-0" style={{ transformStyle: "preserve-3d", transform: `rotateX(${NAKLON}deg) translateZ(0)`, transformOrigin: "50% 100%", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
                 {/* tráva + pruhy sekání */}
                 <div className="absolute inset-0" style={{ background: "repeating-linear-gradient(90deg,#3a8a35 0 60px,#348030 60px 120px)" }} />
                 {/* hlína */}
@@ -162,20 +182,20 @@ export default function Dostihy() {
 
                 {/* koně */}
                 {drahy.map((z, d) => {
-                  const misto = poradi.get(z.i.id) ?? 0;
+                  const misto = poradi.get(z.id) ?? 0;
                   const x = xPozice(z.h);
                   const y = okraj + d * L + L * 0.78;
                   return (
                     // pohyb přes transform (běží na grafické kartě, nepřepočítává stránku)
-                    <div key={z.i.id} className="absolute left-0 h-0 w-full" style={{
-                      top: y, transformStyle: "preserve-3d", willChange: "transform",
+                    <div key={z.id} className="absolute left-0 h-0 w-full" style={{
+                      top: y, transformStyle: "preserve-3d", willChange: "transform", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden",
                       transform: `translateX(${x}%)`,
                       transition: faze === "start" ? "none" : `transform ${DOBA}ms cubic-bezier(.25,.6,.3,1)`,
                     }}>
                     <div className="absolute left-0 top-0 h-0 w-0" style={{ transformStyle: "preserve-3d", transform: `rotateX(-${NAKLON}deg)`, transformOrigin: "0 0" }}>
                       <div className="absolute bottom-0 right-0 flex flex-col items-end">
                         <div className={cn("mb-0.5 max-w-[96px] truncate rounded-full sm:max-w-[150px] px-1.5 py-px text-[10px] font-bold text-white shadow", faze === "cil" && misto === 0 && "ring-2 ring-yellow-300")} style={{ background: z.dres }}>
-                          {faze === "cil" && misto < 3 ? MEDAILE[misto] + " " : ""}{jmenoInvestora(z.i)}
+                          {faze === "cil" && misto < 3 ? MEDAILE[misto] + " " : ""}{z.jmeno}
                         </div>
                         <div className="relative">
                           {faze === "bezi" && <div className="prach absolute -left-1 bottom-0"><span /><span style={{ animationDelay: ".2s", left: 6 }} /><span style={{ animationDelay: ".4s", left: 2 }} /></div>}
@@ -198,9 +218,9 @@ export default function Dostihy() {
                 if (!z) return <div key={idx} />;
                 const vyska = idx === 0 ? "h-24" : idx === 1 ? "h-16" : "h-11";
                 return (
-                  <button key={z.i.id} onClick={() => setVyber(z.i)} className="flex flex-col items-center text-center">
+                  <button key={z.id} onClick={() => setVyber(z)} className="flex flex-col items-center text-center">
                     <Kun skin={z.skin} dres={z.dres} velikost={idx === 0 ? 92 : 72} />
-                    <div className="mt-1 line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">{MEDAILE[idx]} {jmenoInvestora(z.i)}</div>
+                    <div className="mt-1 line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">{MEDAILE[idx]} {z.jmeno}</div>
                     <div className="num text-xs text-muted-foreground">{z.h == null ? "–" : m.format(z.h)}</div>
                     <div className={cn("mt-2 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-1.5 text-lg font-black", vyska)}
                       style={{ background: idx === 0 ? "linear-gradient(#fde68a,#f59e0b)" : idx === 1 ? "linear-gradient(#f4f4f5,#a1a1aa)" : "linear-gradient(#f6c99a,#b8692e)", color: "#1f1309" }}>{idx + 1}</div>
@@ -211,14 +231,14 @@ export default function Dostihy() {
 
             <ol className="divide-y rounded-xl border bg-card lg:col-span-3">
               {zavodnici.map((z, idx) => (
-                <li key={z.i.id} className="flex items-center gap-3 px-3 py-2">
+                <li key={z.id} className="flex items-center gap-3 px-3 py-2">
                   <span className="num w-6 text-center text-sm font-black" style={{ color: z.dres }}>{idx + 1}.</span>
-                  <button onClick={() => setVyber(z.i)} className="shrink-0 rounded-lg p-0.5 hover:bg-muted" title="Změnit koně">
+                  <button onClick={() => setVyber(z)} className="shrink-0 rounded-lg p-0.5 hover:bg-muted" title="Změnit koně">
                     <Kun skin={z.skin} dres={z.dres} velikost={52} />
                   </button>
                   <div className="min-w-0 flex-1">
-                    <Link to={`/investori/${z.i.id}`} className="block truncate text-sm font-medium hover:underline">{jmenoInvestora(z.i)}</Link>
-                    <button onClick={() => setVyber(z.i)} className="text-xs text-muted-foreground hover:text-foreground">{z.skin.nazev} kůň · změnit</button>
+                    <Link to={z.odkaz} className="flex min-w-0 items-center gap-1.5 text-sm font-medium hover:underline"><span className="truncate">{z.jmeno}</span>{z.tabulka === "klienti" && <span className="shrink-0 rounded bg-violet-500/15 px-1 py-px text-[10px] font-bold text-violet-600 dark:text-violet-300">KLIENT</span>}</Link>
+                    <button onClick={() => setVyber(z)} className="text-xs text-muted-foreground hover:text-foreground">{z.skin.nazev} kůň · změnit</button>
                   </div>
                   <span className="num shrink-0 text-sm font-semibold">{z.h == null ? <span className="font-normal text-muted-foreground">bez dat</span> : m.format(z.h)}</span>
                 </li>
@@ -228,9 +248,9 @@ export default function Dostihy() {
 
           {zavodnici.length > 1 && zavodnici[0].h != null && zavodnici[1].h != null && (
             <p className="text-sm text-muted-foreground">
-              Vede <span className="font-semibold text-foreground">{jmenoInvestora(zavodnici[0].i)}</span> o{" "}
+              Vede <span className="font-semibold text-foreground">{zavodnici[0].jmeno}</span> o{" "}
               {m.procenta ? pct(zavodnici[0].h! - zavodnici[1].h!) : kcKratce(zavodnici[0].h! - zavodnici[1].h!)} před{" "}
-              <span className="font-semibold text-foreground">{jmenoInvestora(zavodnici[1].i)}</span>.
+              <span className="font-semibold text-foreground">{zavodnici[1].jmeno}</span>.
             </p>
           )}
         </>
@@ -240,7 +260,7 @@ export default function Dostihy() {
       <Dialog open={!!vyber} onOpenChange={(o) => !o && setVyber(null)}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Kůň pro {vyber ? jmenoInvestora(vyber) : ""}</DialogTitle>
+            <DialogTitle>Kůň pro {vyber?.jmeno ?? ""}</DialogTitle>
             <DialogDescription>Vyber vzhled. Uloží se a uvidíš ho při každém závodě.</DialogDescription>
           </DialogHeader>
           {vyber && (["legendární", "vzácný", "běžný"] as const).map((v) => (
@@ -251,9 +271,9 @@ export default function Dostihy() {
                   const aktualni = skinPro(vyber.id, vyber.kun).id === s.id;
                   return (
                     <button key={s.id}
-                      onClick={async () => { await upravit("investori", vyber.id, { kun: s.id }); setVyber(null); }}
+                      onClick={async () => { await upravit(vyber.tabulka, vyber.id, { kun: s.id }); setVyber(null); }}
                       className={cn("flex flex-col items-center rounded-xl border p-2 transition hover:border-primary", aktualni && "border-primary bg-accent")}>
-                      <Kun skin={s} dres={zavodnici.find((z) => z.i.id === vyber.id)?.dres} velikost={96} bezi />
+                      <Kun skin={s} dres={zavodnici.find((z) => z.id === vyber.id)?.dres} velikost={96} bezi />
                       <span className="mt-1 text-sm font-medium">{s.nazev}</span>
                     </button>
                   );

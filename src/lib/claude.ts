@@ -53,10 +53,11 @@ export function textProClaude(db: DB, otazka: string, bytId?: string): string {
   }
   if (!db.byty.length) radky.push("- (zatím žádné)");
 
-  radky.push("", "ÚVĚROVÍ KLIENTI (jméno | úvěr | využito | zbývá | rozjeté byty):");
+  radky.push("", "ÚVĚROVÍ KLIENTI (jméno | schválené úvěry | čeká se | využito | zbývá ze schválených | jednotlivé úvěry | rozjeté byty):");
   for (const c of db.klienti) {
     const s = klientStav(c, db);
-    radky.push(`- ${jmenoKlienta(c)} | ${k(s.vyse)} | ${k(s.vyuzito)} | ${k(s.zbyva)} | ${s.byty.filter(jeAktivni).map(nazevBytu).join(", ") || "žádné"}`);
+    const uv = s.uvery.map((u) => `${k(u.castka)} ${u.banka ?? ""} [${u.stav === "schvalen" ? "schválen" : u.stav === "ceka" ? "čeká se" : "zamítnut"}]`.replace("  ", " ")).join("; ");
+    radky.push(`- ${jmenoKlienta(c)} | ${k(s.vyse)} | ${k(s.ceka)} | ${k(s.vyuzito)} | ${k(s.zbyva)} | ${uv || "–"} | ${s.byty.filter(jeAktivni).map(nazevBytu).join(", ") || "žádné"}`);
   }
   if (!db.klienti.length) radky.push("- (zatím žádní)");
 

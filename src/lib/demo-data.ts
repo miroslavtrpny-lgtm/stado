@@ -1,5 +1,5 @@
 // Ukázková (vymyšlená) data pro DEMO režim – aby šlo aplikaci hned vyzkoušet.
-import type { Alokace, Byt, DB, Investor, Klient, Naklad, Pohyb } from "./types";
+import type { Alokace, Byt, DB, Investor, Klient, Naklad, Pohyb, Uver } from "./types";
 
 const T = "2025-01-01T00:00:00Z";
 let n = 0;
@@ -62,7 +62,14 @@ export function demoData(): DB {
     [b4, novak, 500_000, "byt"], [b4, firma, 700_000, "byt"], [b4, firma, 310_000, "reko"],
   ].map(([b, i, castka, ucel]) => ({ id: id("alo"), byt_id: (b as Byt).id, investor_id: (i as Investor).id, castka: castka as number, ucel: ucel as "byt" | "reko", datum: (b as Byt).datum_koupe, created_at: T }));
 
+  const uvery: Uver[] = [
+    { id: id("uv"), klient_id: klient1.id, banka: "Česká spořitelna", castka: 1_200_000, stav: "schvalen", datum: "2025-08-01", poznamka: null, created_at: T },
+    { id: id("uv"), klient_id: klient2.id, banka: "Hypoteční banka", castka: 2_500_000, stav: "schvalen", datum: "2026-10-15", poznamka: null, created_at: T },
+    { id: id("uv"), klient_id: klient2.id, banka: "ČSOB", castka: 1_000_000, stav: "ceka", datum: "2026-11-02", poznamka: "druhý úvěr na rekonstrukce", created_at: T },
+  ];
+
   return {
+    uvery,
     investori: [firma, novak, dvorak, kral, svoboda, invest],
     pohyby,
     byty: [b1, b2, b3, b4, b5, b6, b7],

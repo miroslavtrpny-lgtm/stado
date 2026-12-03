@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { jmenoKlienta, klientStav } from "@/lib/calc";
-import { KLIENT_FAZE, type Klient } from "@/lib/types";
+import { KLIENT_FAZE, UVER_STAV, type Klient } from "@/lib/types";
 import { kc, sklon } from "@/lib/format";
 import { FazeBadge, PageHeader, Prazdne, Progress, Stitky } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -31,10 +31,18 @@ export default function Klienti() {
                   <div className="font-medium">{jmenoKlienta(k)}</div>
                   <FazeBadge {...f} />
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">{[k.banka, k.mesto, sklon(s.byty.length, "byt", "byty", "bytů")].filter(Boolean).join(" · ")}</div>
-                <div className="num mt-3 flex justify-between text-xs"><span>Využito {kc(s.vyuzito)}</span><span className="text-muted-foreground">z {kc(s.vyse)}</span></div>
+                <div className="mt-1 text-xs text-muted-foreground">{[k.mesto, sklon(s.byty.length, "byt", "byty", "bytů")].filter(Boolean).join(" · ")}</div>
+                <div className="num mt-3 flex justify-between text-xs"><span>Využito {kc(s.vyuzito)}</span><span className="text-muted-foreground">ze schválených {kc(s.vyse)}</span></div>
                 <div className="mt-1.5"><Progress value={s.vyuzito} max={s.vyse} /></div>
                 <div className="num mt-2 text-sm">Zbývá <span className="font-semibold text-good">{kc(s.zbyva)}</span></div>
+                {s.uvery.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {s.uvery.map((u) => {
+                      const st = UVER_STAV.find((x) => x.id === u.stav)!;
+                      return <span key={u.id} className="num rounded-md px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: `color-mix(in oklab, ${st.barva} 15%, transparent)`, color: st.barva }}>{kc(u.castka)} · {st.nazev}</span>;
+                    })}
+                  </div>
+                )}
                 <div className="mt-2"><Stitky items={k.stitky} /></div>
               </Link>
             );

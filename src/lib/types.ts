@@ -106,13 +106,33 @@ export interface Klient {
   email: string | null;
   telefon: string | null;
   banka: string | null;
-  vyse_uveru: number | null;
+  vyse_uveru: number | null; // staré pole – nově se počítá z tabulky uvery
   datum_schvaleni: string | null;
   faze: KlientFaze;
   stitky: string[];
   poznamky: string | null;
+  kun?: string | null; // vzhled koně v Dostizích
   created_at: string;
 }
+
+export type UverStav = "ceka" | "schvalen" | "zamitnut";
+
+export interface Uver {
+  id: string;
+  klient_id: string;
+  banka: string | null;
+  castka: number;
+  stav: UverStav;
+  datum: string | null; // podání / schválení
+  poznamka: string | null;
+  created_at: string;
+}
+
+export const UVER_STAV: { id: UverStav; nazev: string; barva: string }[] = [
+  { id: "ceka", nazev: "Čeká se", barva: "#d97706" },
+  { id: "schvalen", nazev: "Schválen", barva: "#16a34a" },
+  { id: "zamitnut", nazev: "Zamítnut", barva: "#dc2626" },
+];
 
 export interface DB {
   investori: Investor[];
@@ -121,6 +141,7 @@ export interface DB {
   naklady: Naklad[];
   alokace: Alokace[];
   klienti: Klient[];
+  uvery: Uver[];
 }
 
 export type Tabulka = keyof DB;

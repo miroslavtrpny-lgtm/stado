@@ -9,7 +9,7 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const supabase: SupabaseClient | null = URL_ && KEY ? createClient(URL_, KEY) : null;
 export const DEMO = !supabase;
 
-const TABULKY: Tabulka[] = ["investori", "pohyby", "byty", "naklady", "alokace", "klienti"];
+const TABULKY: Tabulka[] = ["investori", "pohyby", "byty", "naklady", "alokace", "klienti", "uvery"];
 const LS_KEY = "stado-demo-db";
 
 type Row = { id: string } & Record<string, unknown>;
@@ -28,7 +28,11 @@ function cisla(t: Tabulka, r: Row): Row {
 function lsLoad(): DB {
   try {
     const raw = localStorage.getItem(LS_KEY);
-    if (raw) return JSON.parse(raw) as DB;
+    if (raw) {
+      const d = JSON.parse(raw) as DB;
+      d.uvery ??= []; // starší demo data
+      return d;
+    }
   } catch {
     /* prázdné */
   }
@@ -95,7 +99,10 @@ export async function smazat(t: Tabulka, id: string): Promise<void> {
       d.naklady = d.naklady.filter((n) => n.byt_id !== id);
       d.alokace = d.alokace.filter((a) => a.byt_id !== id);
     }
-    if (t === "klienti") d.byty = d.byty.map((b) => (b.klient_id === id ? { ...b, klient_id: null } : b));
+    if (t === "klienti") {
+      d.byty = d.byty.map((b) => (b.klient_id === id ? { ...b, klient_id: null } : b));
+      d.uvery = d.uvery.filter((u) => u.klient_id !== id);
+    }
     lsSave(d);
     return;
   }

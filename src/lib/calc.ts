@@ -165,15 +165,29 @@ export function klientStav(k: Klient, db: DB) {
   const byty = db.byty.filter((b) => b.financovani === "klient" && b.klient_id === k.id);
   const aktivni = byty.filter(jeAktivni);
   const vyuzito = aktivni.reduce((s, b) => s + (b.kupni_cena ?? 0), 0);
-  const vyse = k.vyse_uveru ?? 0;
+  const uvery = (db.uvery ?? []).filter((u) => u.klient_id === k.id);
+  const suma = (st: string) => uvery.filter((u) => u.stav === st).reduce((a, u) => a + u.castka, 0);
+  // použitelný je jen schválený úvěr; bez záznamů v úvěrech platí staré pole vyse_uveru
+  const vyse = uvery.length ? suma("schvalen") : k.vyse_uveru ?? 0;
+  const ceka = suma("ceka");
+  const zamitnuto = suma("zamitnut");
   let poplatky = 0;
   let ziskKlienta = 0;
-  for (const b of byty.filter((b) => !jeAktivni(b))) {
+  let ocekavanyZiskKlienta = 0;
+  let nakladyProdanych = 0;
+  for (const b of byty) {
     const f = klientskyFlip(b, db);
-    poplatky += f.poplatek ?? 0;
-    ziskKlienta += f.klientovi ?? 0;
+    if (jeAktivni(b)) ocekavanyZiskKlienta += f.klientovi ?? 0;
+    else {
+      poplatky += f.poplatek ?? 0;
+      ziskKlienta += f.klientovi ?? 0;
+      nakladyProdanych += bytNaklady(b, db).celkem;
+    }
   }
-  return { byty, aktivni, vyse, vyuzito, zbyva: vyse - vyuzito, poplatky, ziskKlienta };
+  return {
+    byty, aktivni, uvery, vyse, ceka, zamitnuto, vyuzito, zbyva: vyse - vyuzito, poplatky, ziskKlienta, ocekavanyZiskKlienta,
+    roi: nakladyProdanych > 0 ? ziskKlienta / nakladyProdanych : null,
+  };
 }
 
 // ---------- Přehled ----------
@@ -418,6 +432,22 @@ export function doporuceni(db: DB, ke_dni = dnes()): Doporuceni[] {
       typ: "klient",
       titulek: `${jmenoKlienta(k)}: volný úvěr ${kcT(s.zbyva)}`,
       text: tipy.length ? `Může koupit: ${tipy.map((x) => `${nazevBytu(x.b)} (≈ ${kcT(x.cena)})`).join(", ")}.` : `Najdi mu byt do ${kcT(s.zbyva)}.`,
+      odkaz: `/klienti/${k.id}`,
+      akce: "Otevřít klienta",
+    });
+  }
+
+  // 4b) úvěry, na které se čeká
+  for (const u of db.uvery ?? []) {
+    if (u.stav !== "ceka") continue;
+    const k = db.klienti.find((x) => x.id === u.klient_id);
+    if (!k) continue;
+    const dny = u.datum ? dnyMezi(u.datum, ke_dni) : null;
+    out.push({
+      uroven: dny != null && dny >= 21 ? "pozor" : "tip",
+      typ: "klient",
+      titulek: `${jmenoKlienta(k)}: čeká se na úvěr ${kcT(u.castka)}`,
+      text: `${u.banka ? `Banka ${u.banka}. ` : ""}${dny != null ? `Podáno před ${dny} dny. ` : ""}Urgovat banku, po schválení přepni stav na „Schválen“.`,
       odkaz: `/klienti/${k.id}`,
       akce: "Otevřít klienta",
     });

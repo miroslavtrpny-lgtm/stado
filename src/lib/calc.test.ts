@@ -21,7 +21,7 @@ const alok = (byt_id: string, investor_id: string, castka: number, ucel: "byt" |
   ({ id: byt_id + investor_id + ucel, byt_id, investor_id, castka, ucel, datum: "2026-01-10", created_at: T });
 const naklad = (byt_id: string, castka: number): Naklad =>
   ({ id: byt_id + castka, byt_id, popis: "reko", castka, datum: null, dodavatel: null, created_at: T });
-const empty = (): DB => ({ investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [] });
+const empty = (): DB => ({ investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [] });
 
 describe("rozdělení zisku", () => {
   it("příklad z praxe: byt 1 mil., investor dal 100 tis., prodáno za 1,5 mil. → 50 tis.", () => {
@@ -123,5 +123,22 @@ describe("doporučení", () => {
     expect(f.uroven).toBe("akce");
     expect(f.text).toContain("Novak 600");
     expect(d.some((x) => x.typ === "volne")).toBe(true);
+  });
+});
+
+describe("úvěry klienta", () => {
+  it("použitelné jsou jen schválené úvěry, čekající a zamítnuté se jen ukazují", () => {
+    const db = empty();
+    const k = { id: "K", jmeno: "Jan", prijmeni: "Richtr", rodne_cislo: null, datum_narozeni: null, ulice: null, mesto: null, psc: null,
+      email: null, telefon: null, banka: null, vyse_uveru: 999, datum_schvaleni: null, faze: "flipuje" as const, stitky: [], poznamky: null, created_at: T };
+    db.klienti = [k];
+    const u = (id: string, castka: number, stav: "ceka" | "schvalen" | "zamitnut") => ({ id, klient_id: "K", banka: null, castka, stav, datum: null, poznamka: null, created_at: T });
+    db.uvery = [u("1", 1_200_000, "schvalen"), u("2", 2_000_000, "schvalen"), u("3", 500_000, "ceka"), u("4", 800_000, "zamitnut")];
+    db.byty = [byt("B", { financovani: "klient", klient_id: "K", kupni_cena: 780_000 })];
+    const s = klientStav(k, db);
+    expect(s.vyse).toBe(3_200_000);
+    expect(s.ceka).toBe(500_000);
+    expect(s.zamitnuto).toBe(800_000);
+    expect(s.zbyva).toBe(2_420_000);
   });
 });
