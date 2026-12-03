@@ -211,7 +211,7 @@ export default function Dostihy() {
           </div>
 
           {/* ======== VÝSLEDKY ======== */}
-          <div className="grid gap-6 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 [&>*]:min-w-0">
             <div className="grid grid-cols-3 items-end gap-2 lg:col-span-2">
               {[1, 0, 2].map((idx) => {
                 const z = zavodnici[idx];

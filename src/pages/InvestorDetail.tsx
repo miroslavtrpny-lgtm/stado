@@ -62,7 +62,7 @@ export default function InvestorDetail() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         <Panel className="lg:col-span-3" title="Byty, kde má peníze" action={<Button size="sm" variant="outline" onClick={() => setAlok(true)}><Plus className="size-4" /> Přiřadit do bytu</Button>}>
           {s.byty.length === 0 ? <Prazdne>Zatím v žádném bytě.</Prazdne> : (
             <ul className="divide-y">

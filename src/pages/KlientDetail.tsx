@@ -104,7 +104,7 @@ export default function KlientDetail() {
         </Panel>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         <Panel className="lg:col-span-3" title="Jeho byty" action={<Button size="sm" onClick={() => setNovyByt(true)}><Plus className="size-4" /> Byt</Button>}>
           {s.byty.length === 0 ? <Prazdne>Zatím žádný byt.</Prazdne> : (
             <ul className="divide-y">

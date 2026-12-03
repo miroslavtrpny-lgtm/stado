@@ -131,7 +131,7 @@ export default function Prehled() {
         )}
       </Panel>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         <Panel title="Kde jsou peníze">
           {rozdeleni.length === 0 ? <Prazdne>Zatím žádný kapitál.</Prazdne> : (
             <div className="flex items-center gap-4 lg:block">
@@ -174,7 +174,7 @@ export default function Prehled() {
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <Panel title="Byty podle fáze" action={<Link to="/nastenka" className="text-xs font-semibold text-primary hover:underline">Nástěnka →</Link>}>
           <ul className="space-y-2">
             {faze.map((f) => (

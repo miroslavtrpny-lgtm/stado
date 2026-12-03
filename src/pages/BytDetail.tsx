@@ -117,7 +117,7 @@ export default function BytDetail() {
         );
       })()}
 
-      <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         {b.financovani === "investori" ? (
           <Panel className="lg:col-span-3" title="Financování a rozdělení zisku" action={
             <div className="flex flex-wrap gap-2">
