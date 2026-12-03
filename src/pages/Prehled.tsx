@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Banknote, Building2, CalendarClock, CheckCircle2, Clock, Coins, Hammer, Landmark, Lightbulb, PiggyBank, Siren, Timer, TrendingUp, Users, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "@/lib/store";
-import { doporuceni, jmenoInvestora, prehled, ziskPoMesicich, type Doporuceni } from "@/lib/calc";
+import { doporuceni, jmenoInvestora, nazevBytu, prehled, ziskFirmy, ziskPoMesicich, type Doporuceni } from "@/lib/calc";
 import { BYT_FAZE } from "@/lib/types";
 import { datum, kc, kcKratce, pct, sklon } from "@/lib/format";
 import { PageHeader, Panel, Prazdne, Stat } from "@/components/common";
@@ -49,6 +49,7 @@ export default function Prehled() {
   if (nacita) return <div className="text-sm text-muted-foreground">Načítám…</div>;
   const p = prehled(db);
   const dop = doporuceni(db);
+  const zf = ziskFirmy(db);
   const pocty = { akce: dop.filter((d) => d.uroven === "akce").length, pozor: dop.filter((d) => d.uroven === "pozor").length, tip: dop.filter((d) => d.uroven === "tip").length };
   const zobrazit = vse ? dop : dop.slice(0, 4);
   const mesice = ziskPoMesicich(db).map((m) => ({ ...m, popisek: m.mesic.slice(5) + "/" + m.mesic.slice(2, 4) }));
@@ -102,8 +103,31 @@ export default function Prehled() {
         <Stat icon={Landmark} barva="#7c3aed" label="Volný úvěr klientů" value={kcKratce(p.uverZbyva)} sub="nevyužitá kapacita" />
         <Stat icon={TrendingUp} barva="#0891b2" label="Průměrné ROI bytu" value={pct(p.prumerneRoi)} sub="zisk ÷ náklady" />
         <Stat icon={Clock} barva="#a16207" label="Průměrná délka flipu" value={p.prumernaDelka != null ? `${p.prumernaDelka} dní` : "–"} sub="od koupě po prodej" />
-        <Stat icon={Banknote} barva="#db2777" label="Poplatky z klientů" value={kcKratce(p.poplatkyKlienti)} sub="25 % / 35 % ze zisku" />
+        <Stat icon={Banknote} barva="#db2777" zvyraznit label="Zisk firmy" value={kcKratce(zf.realizovano)} sub={`+ čeká ${kcKratce(zf.ocekavano)} z rozjetých`} />
       </div>
+
+      <Panel title={<span className="flex items-center gap-2"><Banknote className="size-4 text-[#db2777]" /> Zisk firmy</span>}
+        action={<span className="num text-sm font-bold text-good">{kc(zf.realizovano)} <span className="font-medium text-muted-foreground">+ {kc(zf.ocekavano)} čeká</span></span>}>
+        {zf.radky.length === 0 ? <Prazdne>Zatím žádný zisk firmy. Počítá se z marží bytů za peníze firmy a z poplatků 25/35 % z flipů klientů.</Prazdne> : (
+          <ul className="divide-y">
+            {[...zf.radky].sort((a, b) => Number(a.odhad) - Number(b.odhad) || b.castka - a.castka).map((r) => (
+              <li key={r.byt.id + r.druh}>
+                <Link to={`/byty/${r.byt.id}`} className="flex items-center gap-3 py-2 hover:opacity-80">
+                  <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase", r.druh === "marze" ? "bg-primary/15 text-primary" : "bg-[#db2777]/15 text-[#db2777]")}>{r.druh === "marze" ? "Marže" : "Poplatek"}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{nazevBytu(r.byt)}</div>
+                    <div className="truncate text-xs text-muted-foreground">{r.popis}</div>
+                  </div>
+                  <div className="num shrink-0 text-right text-sm">
+                    <div className={cn("font-semibold", r.castka >= 0 ? "text-good" : "text-bad")}>{r.odhad ? "≈ " : ""}{kc(r.castka)}</div>
+                    <div className="text-[11px] text-muted-foreground">{r.odhad ? "očekávaný" : "hotovo"}</div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel title="Kde jsou peníze">

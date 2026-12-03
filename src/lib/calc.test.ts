@@ -142,3 +142,26 @@ describe("úvěry klienta", () => {
     expect(s.zbyva).toBe(2_420_000);
   });
 });
+
+describe("zisk firmy", () => {
+  it("řetěz Krupka: firma koupí za 780 tis., prodá klientovi za 1,1 mil., klient prodá dál za 1,5 mil.", async () => {
+    const { ziskFirmy } = await import("./calc");
+    const db = empty();
+    db.byty = [
+      byt("A", { kupni_cena: 780_000, ostatni_naklady: 0, faze: "prodano", prodejni_cena: 1_100_000 }),
+      byt("B", { financovani: "klient", klient_id: "K", kupni_cena: 1_100_000, ostatni_naklady: 0, faze: "prodej", predpokladana_cena: 1_500_000, kupce_nasla_firma: true }),
+    ];
+    const z = ziskFirmy(db);
+    expect(z.realizovano).toBe(320_000); // marže firmy
+    expect(z.ocekavano).toBe(140_000); // 35 % z 400 tis.
+  });
+
+  it("když investoři pokryjí jen část, zbytek zisku patří firmě", () => {
+    const db = empty();
+    db.byty = [byt("B", { kupni_cena: 1_000_000, faze: "prodano", prodejni_cena: 1_500_000 })];
+    db.alokace = [alok("B", "A", 600_000)];
+    const r = bytRozdeleni(db.byty[0], db);
+    expect(r.radky[0].zisk).toBe(300_000);
+    expect(r.firmaZisk).toBe(200_000);
+  });
+});

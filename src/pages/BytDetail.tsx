@@ -81,17 +81,18 @@ export default function BytDetail() {
       <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         {b.financovani === "investori" ? (
           <Panel className="lg:col-span-3" title="Financování a rozdělení zisku" action={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {b.faze !== "prodano" && <Button size="sm" variant="outline" onClick={() => setPreprodej(true)}><ArrowRightLeft className="size-4" /> Prodat klientovi</Button>}
               <Button size="sm" variant="outline" onClick={() => setNavrh(true)}><Sparkles className="size-4" /> Navrhnout</Button>
               <Button size="sm" onClick={() => setAlok({})}><Plus className="size-4" /> Přiřadit</Button>
             </div>}>
             <div className="mb-4 space-y-1.5">
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">Pokryto</span><span className="num font-medium">{kc(fin.celkem)} z {kc(n.celkem)}</span></div>
               <Progress value={fin.celkem} max={Math.max(n.celkem, 1)} tone={fin.celkem >= n.celkem ? "good" : "warn"} />
-              {n.celkem - fin.celkem > 1000 && <p className="text-xs text-warn">Chybí pokrýt {kc(n.celkem - fin.celkem)} (byt {kc(potrebaByt)}{potrebaReko ? `, reko ${kc(potrebaReko)}` : ""}).</p>}
+              {n.celkem - fin.celkem > 1000 && <p className="text-xs text-warn">Investoři nepokrývají {kc(n.celkem - fin.celkem)} – tuto část platí firma ze svého a bere z ní zisk.</p>}
               {fin.celkem - n.celkem > 1000 && <p className="text-xs text-muted-foreground">Vloženo o {kc(fin.celkem - n.celkem)} víc než náklady – rezerva projektu.</p>}
             </div>
-            {fin.alokace.length === 0 ? <Prazdne>Zatím žádní investoři. Klikni na „Navrhnout“ – poskládám to z volných peněz.</Prazdne> : (
+            {fin.alokace.length === 0 && rozdeleni.firmaVlozila <= 0 ? <Prazdne>Zatím žádní investoři. Klikni na „Navrhnout“ – poskládám to z volných peněz.</Prazdne> : (
               <div className="-mx-4 overflow-x-auto">
                 <table className="w-full min-w-[480px] text-sm">
                   <thead className="text-left text-xs text-muted-foreground">
@@ -100,7 +101,7 @@ export default function BytDetail() {
                   <tbody className="divide-y">
                     {fin.alokace.map((a) => {
                       const inv = db.investori.find((i) => i.id === a.investor_id);
-                      const podil = fin.celkem ? a.castka / fin.celkem : 0;
+                      const podil = fin.celkem + rozdeleni.firmaVlozila ? a.castka / (fin.celkem + rozdeleni.firmaVlozila) : 0;
                       return (
                         <tr key={a.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setAlok({ upravit: a })}>
                           <td className="px-4 py-2">{inv ? <Link to={`/investori/${inv.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{jmenoInvestora(inv)}</Link> : "?"}</td>
@@ -111,11 +112,20 @@ export default function BytDetail() {
                         </tr>
                       );
                     })}
+                    {rozdeleni.firmaVlozila > 0 && (
+                      <tr className="bg-primary/5">
+                        <td className="px-4 py-2 font-semibold text-primary">Firma (vlastní peníze)</td>
+                        <td className="px-2 text-xs text-muted-foreground">nepokryto investory</td>
+                        <td className="num px-2 text-right">{kc(rozdeleni.firmaVlozila)}</td>
+                        <td className="num px-2 text-right">{pct(rozdeleni.firmaPodil)}</td>
+                        <td className={cn("num px-4 text-right font-semibold", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>{kc(rozdeleni.firmaZisk)}</td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
             )}
-            {rozdeleni.radky.length > 0 && z.zisk != null && <p className="mt-3 text-xs text-muted-foreground">Zisk {kc(z.zisk)} se dělí podle podílu na vložených penězích. Po prodeji se zisk každému připíše do poolu (reinvestice).</p>}
+            {z.zisk != null && <p className="mt-3 text-xs text-muted-foreground">Zisk {kc(z.zisk)} se dělí podle podílu na penězích v bytě. Investorům se po prodeji připíše do poolu (reinvestice), část firmy je zisk firmy.</p>}
           </Panel>
         ) : (
           <Panel className="lg:col-span-3" title="Úvěrový klient" action={b.faze !== "prodano" && <Button size="sm" variant="outline" onClick={() => setPreprodej(true)}><ArrowRightLeft className="size-4" /> Prodat jinému klientovi</Button>}>
@@ -125,7 +135,7 @@ export default function BytDetail() {
                 <div className="mt-1 text-xs text-muted-foreground">{[klient.banka, klient.telefon].filter(Boolean).join(" · ")}</div>
                 <div className="mt-3">
                   <Radek label="Zisk z flipu">{kc(kf.zisk)}{kf.odhad && kf.zisk != null ? " (odhad)" : ""}</Radek>
-                  <Radek label={`Náš poplatek (${pct(kf.sazba, 0)}${b.kupce_nasla_firma ? ", kupce najdeme my" : ", kupce si najde sám"})`}>{kc(kf.poplatek)}</Radek>
+                  <Radek label={`Zisk firmy – poplatek ${pct(kf.sazba, 0)}${b.kupce_nasla_firma ? " (kupce najdeme my)" : " (kupce si najde sám)"}`}><span className="text-good">{kc(kf.poplatek)}</span></Radek>
                   <Radek label="Klientovi zůstane">{kc(kf.klientovi)}</Radek>
                   <Radek label="Zbývající úvěr klienta">{kc(klientStav(klient, db).zbyva)}</Radek>
                 </div>
@@ -212,8 +222,8 @@ export default function BytDetail() {
         </DialogContent>
       </Dialog>
 
-      <FormDialog open={preprodej} onOpenChange={setPreprodej} title="Prodat byt jinému úvěrovému klientovi"
-        description="Tento byt se označí jako prodaný a u kupujícího klienta se založí jako jeho nový byt (koupený za tuto cenu)."
+      <FormDialog open={preprodej} onOpenChange={setPreprodej} title="Prodat byt úvěrovému klientovi"
+        description="Tento byt se označí jako prodaný (rozdíl oproti nákladům je zisk – firmy, investorů nebo prodávajícího klienta) a kupujícímu klientovi se založí jako jeho nový byt za tuto cenu."
         initial={{ kupujici: "", cena: b.predpokladana_cena ?? "", datum: dnes() }}
         fields={() => [
           { key: "kupujici", label: "Kupující klient", type: "select", full: true, options: db.klienti.filter((k) => k.id !== b.klient_id).map((k) => ({ value: k.id, label: `${jmenoKlienta(k)} – volný úvěr ${kc(klientStav(k, db).zbyva)}` })) },
@@ -228,7 +238,7 @@ export default function BytDetail() {
           const r = await vlozit("byty", {
             adresa: b.adresa, mesto: b.mesto, dispozice: b.dispozice, nazev: b.nazev, faze: "koupeno", faze_od: d,
             financovani: "klient", klient_id: v.kupujici as string, kupce_nasla_firma: false, kupni_cena: v.cena as number,
-            datum_koupe: d, predpokladana_cena: null, stitky: b.stitky, poznamky: `Koupeno od klienta ${klient ? jmenoKlienta(klient) : ""}.`,
+            datum_koupe: d, predpokladana_cena: null, stitky: b.stitky, poznamky: klient ? `Koupeno od klienta ${jmenoKlienta(klient)}.` : "Koupeno od firmy.",
           });
           if (r) { toast.success("Byt převeden na nového klienta"); nav(`/byty/${r.id}`); }
           return !!r;

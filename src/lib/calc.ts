@@ -71,15 +71,44 @@ export function bytZisk(b: Byt, db: Pick<DB, "naklady">) {
   return { zisk, odhad: !prodano, roi: n.celkem > 0 ? zisk / n.celkem : null, naklady: n };
 }
 
-/** Rozdělení zisku bytu financovaného investory: podíl = vložená částka / celkem vloženo. */
+/**
+ * Rozdělení zisku bytu financovaného investory: podíl = vložená částka / všechny peníze v bytě.
+ * Co z nákladů nepokryjí investoři, platí firma ze svého → ta část zisku je zisk firmy.
+ */
 export function bytRozdeleni(b: Byt, db: Pick<DB, "naklady" | "alokace">) {
-  const { zisk } = bytZisk(b, db);
+  const { zisk, naklady } = bytZisk(b, db);
   const f = bytFinancovani(b, db);
+  const firmaVlozila = Math.max(0, naklady.celkem - f.celkem); // nepokrytá část = peníze firmy
+  const zaklad = f.celkem + firmaVlozila;
   const radky = [...f.poInvestorech.entries()].map(([investor_id, castka]) => {
-    const podil = f.celkem > 0 ? castka / f.celkem : 0;
+    const podil = zaklad > 0 ? castka / zaklad : 0;
     return { investor_id, castka, podil, zisk: zisk == null ? null : Math.round(zisk * podil) };
   });
-  return { radky, financovano: f.celkem, zisk };
+  const firmaPodil = zaklad > 0 ? firmaVlozila / zaklad : 0;
+  return { radky, financovano: f.celkem, zisk, firmaVlozila, firmaPodil, firmaZisk: zisk == null ? null : Math.round(zisk * firmaPodil) };
+}
+
+/** Zisk firmy: marže z bytů za peníze firmy (vč. vlastního kapitálu firmy v poolu) + poplatky z klientských flipů. */
+export function ziskFirmy(db: DB) {
+  const firemni = new Set(db.investori.filter((i) => i.je_firma).map((i) => i.id));
+  const radky: { byt: Byt; druh: "marze" | "poplatek"; castka: number; odhad: boolean; popis: string }[] = [];
+  for (const b of db.byty) {
+    if (b.financovani === "investori") {
+      const r = bytRozdeleni(b, db);
+      if (r.zisk == null) continue;
+      const zPoolu = r.radky.filter((x) => firemni.has(x.investor_id)).reduce((a, x) => a + (x.zisk ?? 0), 0);
+      const castka = (r.firmaZisk ?? 0) + zPoolu;
+      const podil = r.firmaPodil + r.radky.filter((x) => firemni.has(x.investor_id)).reduce((a, x) => a + x.podil, 0);
+      if (podil <= 0) continue;
+      radky.push({ byt: b, druh: "marze", castka, odhad: jeAktivni(b), popis: `marže, firma má ${Math.round(podil * 100)} % peněz v bytě` });
+    } else {
+      const f = klientskyFlip(b, db);
+      if (f.poplatek == null) continue;
+      radky.push({ byt: b, druh: "poplatek", castka: f.poplatek, odhad: f.odhad, popis: `poplatek ${Math.round(f.sazba * 100)} % ze zisku klienta` });
+    }
+  }
+  const sum = (odhad: boolean) => radky.filter((r) => r.odhad === odhad).reduce((a, r) => a + r.castka, 0);
+  return { radky, realizovano: sum(false), ocekavano: sum(true), celkem: sum(false) + sum(true) };
 }
 
 /** U klientského flipu: poplatek firmy 25 % (35 %, když kupce našla firma). Ze ztráty se nebere nic. */
@@ -378,7 +407,7 @@ export function doporuceni(db: DB, ke_dni = dnes()): Doporuceni[] {
       uroven: b.faze === "sporime" ? "pozor" : "akce",
       typ: "financovani",
       titulek: `Dofinancuj ${nazevBytu(b)}`,
-      text: `Chybí ${kcT(chybi)}.` + (kdo ? ` Návrh: ${kdo}${navrh.radky.length > 3 ? " a další" : ""}.` : "") + (zbytek > 0 ? ` I tak chybí ${kcT(zbytek)} – nový investor nebo úvěrový klient.` : ""),
+      text: `Nepokryto ${kcT(chybi)} – bez investorů to jde z peněz firmy.` + (kdo ? ` Návrh: ${kdo}${navrh.radky.length > 3 ? " a další" : ""}.` : "") + (zbytek > 0 ? ` I tak chybí ${kcT(zbytek)} – nový investor nebo úvěrový klient.` : ""),
       odkaz: `/byty/${b.id}`,
       akce: "Přiřadit peníze",
     });

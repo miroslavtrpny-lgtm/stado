@@ -1,6 +1,6 @@
 // Text pro Claude (vloží se do claude.ai / aplikace Claude – platí to stávající předplatné).
 // Posílá jen jména a čísla. NIKDY rodná čísla, adresy, účty, telefony ani e-maily.
-import { bytFinancovani, bytNaklady, bytZisk, dnes, doporuceni, investorStav, jeAktivni, jmenoInvestora, jmenoKlienta, klientStav, klientskyFlip, nazevBytu } from "./calc";
+import { bytFinancovani, bytNaklady, bytZisk, dnes, doporuceni, ziskFirmy, investorStav, jeAktivni, jmenoInvestora, jmenoKlienta, klientStav, klientskyFlip, nazevBytu } from "./calc";
 import { BYT_FAZE, INVESTOR_FAZE, UCEL_NAZEV, type DB } from "./types";
 
 const k = (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString("cs-CZ") + " Kč");
@@ -22,7 +22,8 @@ export function textProClaude(db: DB, otazka: string, bytId?: string): string {
     "Pravidla:",
     "- Investoři posílají peníze firmě jako zápůjčku do společného poolu. Období je zpravidla 24 měsíců, ve smlouvě je předpokládaný roční výnos (cca 20 %).",
     "- Zisk z prodaného bytu se investorovi reinvestuje do poolu, vyplácí se na konci období. Pak buď pokračuje, nebo si vše vybere.",
-    "- Podíl na zisku bytu = jeho částka v bytě ÷ všechny peníze v bytě. Vlastní peníze firmy se počítají stejně jako investor.",
+    "- Podíl na zisku bytu = jeho částka v bytě ÷ všechny peníze v bytě. Co nepokryjí investoři, platí firma ze svého a bere z toho podíl na zisku.",
+    "- Firma vydělává i tak, že byt koupí a dráž ho prodá úvěrovému klientovi (marže), a pak bere poplatek z jeho dalšího prodeje.",
     "- Investor může mít peníze „jen na byt“, „jen na rekonstrukci“ nebo „na obojí“.",
     "- Investora, kterému období končí do 150 dní, už do nového bytu nedávám (flip trvá cca půl roku).",
     "- Úvěroví klienti flipují s námi na vlastní hypotéku; bereme si 25 % ze zisku, 35 % když kupce najdeme my. Byt jednoho klienta lze prodat jinému klientovi s volným úvěrem.",
@@ -60,6 +61,10 @@ export function textProClaude(db: DB, otazka: string, bytId?: string): string {
     radky.push(`- ${jmenoKlienta(c)} | ${k(s.vyse)} | ${k(s.ceka)} | ${k(s.vyuzito)} | ${k(s.zbyva)} | ${uv || "–"} | ${s.byty.filter(jeAktivni).map(nazevBytu).join(", ") || "žádné"}`);
   }
   if (!db.klienti.length) radky.push("- (zatím žádní)");
+
+  const zf = ziskFirmy(db);
+  radky.push("", `ZISK FIRMY: hotovo ${k(zf.realizovano)}, očekávaný z rozjetých ${k(zf.ocekavano)} (marže z bytů za peníze firmy + poplatky 25/35 % z flipů klientů).`);
+  for (const r of zf.radky) radky.push(`- ${nazevBytu(r.byt)}: ${r.druh === "marze" ? "marže" : "poplatek"} ${k(r.castka)}${r.odhad ? " (odhad)" : ""}`);
 
   const dop = doporuceni(db, d);
   if (dop.length) {
