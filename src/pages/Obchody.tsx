@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DndContext, DragOverlay, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ArrowRight, Banknote, Building2, Calculator, GripVertical, Hourglass, Landmark, Lightbulb, Plus, Store, TrendingUp, Wallet } from "lucide-react";
+import { ArrowRight, Banknote, Building2, Calculator, GripVertical, Hourglass, Landmark, Lightbulb, Plus, Search, Store, TrendingUp, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { CIL_MARZE, dnes, doporuceneTahy, jeAktivni, jmenoKlienta, kapitalFirmy, klientStav, nakupniZaklad, navrhProdeje, nazevBytu, planNovehoBytu, vlastnikBytu } from "@/lib/calc";
@@ -20,12 +20,18 @@ import { cn } from "@/lib/utils";
 
 const TRH = "__mimo__";
 
-function Sloupec({ id, hlavicka, children, zvyraznit }: { id: string; hlavicka: ReactNode; children: ReactNode; zvyraznit?: boolean }) {
+function Zona({ id, hlavicka, children, className, stav }: { id: string; hlavicka: ReactNode; children: ReactNode; className?: string; stav?: "ano" | "ne" | null }) {
   const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <div ref={setNodeRef} className={cn("flex w-[80vw] shrink-0 snap-start flex-col rounded-2xl border bg-muted/40 transition sm:w-72", isOver && "ring-2 ring-primary", zvyraznit && "border-primary/40")}>
+    <div ref={setNodeRef} className={cn(
+      "relative flex min-w-0 flex-col rounded-2xl border bg-muted/40 transition",
+      isOver && "ring-2 ring-primary",
+      stav === "ano" && "border-good/60 bg-good/5",
+      stav === "ne" && "opacity-45",
+      className,
+    )}>
       {hlavicka}
-      <div className="flex min-h-28 flex-1 flex-col gap-2 p-2">{children}</div>
+      <div className="flex min-h-16 flex-1 flex-col gap-2 p-2">{children}</div>
     </div>
   );
 }
@@ -48,6 +54,9 @@ export default function Obchody() {
   const [nakup, setNakup] = useState("800 000");
   const [marze, setMarze] = useState(CIL_MARZE.stred);
   const [novy, setNovy] = useState<NovyBytPreset | null>(null);
+  const [hledat, setHledat] = useState("");
+  const [filtr, setFiltr] = useState<"vse" | "bez" | "s" | "volny">("vse");
+  const [razeni, setRazeni] = useState<"volne" | "abc" | "byty">("volne");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }));
 
   const kf = kapitalFirmy(db);
@@ -79,7 +88,7 @@ export default function Obchody() {
       <div className="space-y-1.5 text-sm">
         <div className="flex items-start gap-1.5">
           <GripVertical className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <Link to={`/byty/${b.id}`} onPointerDown={(e) => e.stopPropagation()} className="min-w-0 flex-1 font-semibold leading-snug hover:underline">{nazevBytu(b)}</Link>
+          <Link to={`/byty/${b.id}`} draggable={false} className="min-w-0 flex-1 font-semibold leading-snug hover:underline">{nazevBytu(b)}</Link>
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="rounded px-1.5 py-0.5 font-medium" style={{ background: f.barva + "22", color: f.barva }}>{f.nazev}</span>
@@ -106,6 +115,9 @@ export default function Obchody() {
         ) : (
           <div className="rounded-lg bg-warn/10 px-2 py-1 text-xs text-warn">Na {kcKratce(n.cena)} teď nikdo nemá úvěr</div>
         )}
+        <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setProdej({ byt: b })} className="w-full rounded-lg border px-2 py-1 text-left text-xs font-medium text-muted-foreground hover:bg-muted">
+          Prodat komu… (vybrat ze seznamu)
+        </button>
       </div>
     );
   };
@@ -192,53 +204,102 @@ export default function Obchody() {
 
       {/* tabule */}
       <DndContext sensors={sensors} onDragStart={(e) => setTazeny(db.byty.find((x) => x.id === e.active.id) ?? null)} onDragEnd={konec} onDragCancel={() => setTazeny(null)}>
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 md:-mx-8 md:px-8">
-          <Sloupec id="firma" zvyraznit hlavicka={
-            <div className="rounded-t-2xl bg-primary/10 px-3 py-3">
+        {/* Firma + prodej mimo klienty */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 [&>*]:min-w-0">
+          <Zona id="firma" className="border-primary/40 md:col-span-2" hlavicka={
+            <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-t-2xl bg-primary/10 px-3 py-2.5">
               <div className="flex items-center gap-2 font-bold text-primary"><Building2 className="size-4" /> Firma</div>
-              <div className="num mt-1 text-xs text-muted-foreground">zisk {kc(kf.zisk)} · v bytech {kcKratce(kf.vBytech)}</div>
+              <div className="num text-xs text-muted-foreground">zisk {kc(kf.zisk)} · v bytech {kcKratce(kf.vBytech)}</div>
             </div>
           }>
-            {firemni.map((b) => <Karta key={b.id} id={b.id}><KartaBytu b={b} /></Karta>)}
-            <button onClick={() => setNovy({ faze: "hledani", kupuje: "firma" })} className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground hover:bg-card">
-              <Plus className="mr-1 inline size-4" /> Byt, který kupuje firma
-            </button>
-          </Sloupec>
-
-          {klienti.map(({ k, s }) => (
-            <Sloupec key={k.id} id={k.id} hlavicka={
-              <div className="px-3 py-3">
-                <Link to={`/klienti/${k.id}`} className="font-bold hover:underline">{jmenoKlienta(k)}</Link>
-                <div className="mt-1 flex items-baseline justify-between">
-                  <span className="text-xs text-muted-foreground">volný úvěr</span>
-                  <span className={cn("num font-bold", s.zbyva > 0 ? "text-good" : "text-muted-foreground")}>{kc(s.zbyva)}</span>
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-good" style={{ width: `${s.vyse ? Math.min(100, (s.vyuzito / s.vyse) * 100) : 0}%` }} /></div>
-                {s.ceka > 0 && <div className="num mt-1 text-xs font-semibold text-warn">čeká se na {kcKratce(s.ceka)}</div>}
-                {tazeny && vlastnikBytu(tazeny) !== k.id && (() => {
-                  const c = navrhProdeje(db, tazeny).cena;
-                  return <div className={cn("mt-1.5 rounded px-1.5 py-0.5 text-center text-[11px] font-bold", s.zbyva >= c ? "bg-good/15 text-good" : "bg-bad/10 text-bad")}>{s.zbyva >= c ? `✓ stačí na ${kcKratce(c)}` : `✗ nestačí na ${kcKratce(c)}`}</div>;
-                })()}
-              </div>
-            }>
-              {s.aktivni.map((b) => <Karta key={b.id} id={b.id}><KartaBytu b={b} /></Karta>)}
-              {s.aktivni.length === 0 && <div className="rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Nemá byt – sem přetáhni byt na prodej</div>}
-            </Sloupec>
-          ))}
-
-          <Sloupec id={TRH} hlavicka={
-            <div className="px-3 py-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {firemni.map((b) => <Karta key={b.id} id={b.id}><KartaBytu b={b} /></Karta>)}
+              <button onClick={() => setNovy({ faze: "hledani", kupuje: "firma" })} className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground hover:bg-card">
+                <Plus className="mr-1 inline size-4" /> Byt, který kupuje firma
+              </button>
+            </div>
+          </Zona>
+          <Zona id={TRH} hlavicka={
+            <div className="px-3 py-2.5">
               <div className="flex items-center gap-2 font-bold"><Store className="size-4" /> Prodej mimo klienty</div>
-              <div className="mt-1 text-xs text-muted-foreground">přetáhni sem byt prodaný na trhu</div>
+              <div className="text-xs text-muted-foreground">přetáhni sem byt prodaný na trhu</div>
             </div>
           }>
-            <div className="rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Konečný prodej – zisk se rozdělí stejně</div>
-          </Sloupec>
+            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Konečný prodej – zisk se rozdělí stejně</div>
+          </Zona>
         </div>
+
+        {/* klienti pod sebou s filtrem */}
+        {(() => {
+          const q = hledat.trim().toLowerCase();
+          const cenaTazeneho = tazeny ? navrhProdeje(db, tazeny).cena : null;
+          const seznam = klienti
+            .filter(({ k }) => !q || jmenoKlienta(k).toLowerCase().includes(q))
+            .filter(({ s }) => filtr === "vse" || (filtr === "bez" ? s.aktivni.length === 0 : filtr === "s" ? s.aktivni.length > 0 : s.zbyva >= 300_000))
+            .sort((a, b) => razeni === "abc" ? jmenoKlienta(a.k).localeCompare(jmenoKlienta(b.k), "cs") : razeni === "byty" ? b.s.aktivni.length - a.s.aktivni.length || b.s.zbyva - a.s.zbyva : b.s.zbyva - a.s.zbyva);
+          const pocty = { vse: klienti.length, bez: klienti.filter((x) => x.s.aktivni.length === 0).length, s: klienti.filter((x) => x.s.aktivni.length > 0).length, volny: klienti.filter((x) => x.s.zbyva >= 300_000).length };
+          return (
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="mr-1 flex items-center gap-2 text-base font-bold"><Landmark className="size-5 text-good" /> Úvěroví klienti</h2>
+                <div className="relative min-w-40 flex-1 sm:max-w-60">
+                  <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                  <Input value={hledat} onChange={(e) => setHledat(e.target.value)} placeholder="Hledat klienta…" className="pl-8" />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {([["vse", "Všichni"], ["volny", "S volným úvěrem"], ["bez", "Bez bytu"], ["s", "S bytem"]] as const).map(([id, l]) => (
+                    <button key={id} onClick={() => setFiltr(id)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", filtr === id ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                      {l} <span className="opacity-70">{pocty[id]}</span>
+                    </button>
+                  ))}
+                </div>
+                <select value={razeni} onChange={(e) => setRazeni(e.target.value as typeof razeni)} className="h-8 rounded-md border bg-transparent px-2 text-xs">
+                  <option value="volne">Nejvíc volného úvěru</option>
+                  <option value="byty">Kdo má byt</option>
+                  <option value="abc">Podle jména</option>
+                </select>
+              </div>
+              {tazeny && cenaTazeneho != null && (
+                // pevně dole na obrazovce – nic se při tažení neposune
+                <div className="pointer-events-none fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-xl bg-primary px-3 py-2 text-center text-sm font-semibold text-primary-foreground shadow-lg md:bottom-6">
+                  Pusť byt na klienta · zeleně = úvěr stačí na {kc(cenaTazeneho)}
+                </div>
+              )}
+              {seznam.length === 0 ? (
+                <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Žádný klient neodpovídá filtru.</div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
+                  {seznam.map(({ k, s }) => {
+                    const stav = tazeny && vlastnikBytu(tazeny) !== k.id && cenaTazeneho != null ? (s.zbyva >= cenaTazeneho ? "ano" : "ne") : null;
+                    return (
+                      <Zona key={k.id} id={k.id} stav={stav} hlavicka={
+                        <div className="px-3 pt-3">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <Link to={`/klienti/${k.id}`} className="truncate font-bold hover:underline">{jmenoKlienta(k)}</Link>
+                            <span className={cn("num shrink-0 font-bold", s.zbyva > 0 ? "text-good" : "text-muted-foreground")}>{kcKratce(s.zbyva)}</span>
+                          </div>
+                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-good" style={{ width: `${s.vyse ? Math.min(100, (s.vyuzito / s.vyse) * 100) : 0}%` }} /></div>
+                          <div className="num mt-1 flex justify-between text-[11px] text-muted-foreground">
+                            <span>volný úvěr z {kcKratce(s.vyse)}</span>
+                            {s.ceka > 0 && <span className="font-semibold text-warn">čeká {kcKratce(s.ceka)}</span>}
+                          </div>
+                          {stav && <div className={cn("absolute -top-2.5 right-3 rounded-full px-2 py-0.5 text-[11px] font-bold shadow", stav === "ano" ? "bg-good text-white" : "bg-bad text-white")}>{stav === "ano" ? "✓ stačí" : "✗ nestačí"}</div>}
+                        </div>
+                      }>
+                        {s.aktivni.map((b) => <Karta key={b.id} id={b.id}><KartaBytu b={b} /></Karta>)}
+                        {s.aktivni.length === 0 && <div className="rounded-xl border border-dashed p-2.5 text-center text-xs text-muted-foreground">Nemá byt – přetáhni sem byt na prodej</div>}
+                      </Zona>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })()}
         <DragOverlay>{tazeny ? <div className="w-72 rotate-2 rounded-xl border bg-card p-3 shadow-xl"><KartaBytu b={tazeny} /></div> : null}</DragOverlay>
       </DndContext>
 
-      <p className="text-xs text-muted-foreground">Tip: na mobilu podrž prst na bytu a táhni na klienta. Nebo klikni na zelený návrh „→ jméno za cenu“ přímo na kartě.</p>
+      <p className="text-xs text-muted-foreground">Tip: na mobilu podrž prst na bytu a táhni na klienta (stránka se při tažení sama posouvá). Nebo klikni na zelený návrh „→ jméno za cenu“ nebo „Prodat komu…“ přímo na kartě.</p>
 
       <ObchodyDetail typ={detail} onClose={() => setDetail(null)} />
       <ProdejDialog byt={prodej?.byt ?? null} open={!!prodej} onOpenChange={(o) => !o && setProdej(null)} kupujiciId={prodej?.kupujici} />
