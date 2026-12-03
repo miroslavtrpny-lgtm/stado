@@ -82,9 +82,19 @@ export default function Obchody() {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="rounded px-1.5 py-0.5 font-medium" style={{ background: f.barva + "22", color: f.barva }}>{f.nazev}</span>
           <span className="num text-muted-foreground">za {kcKratce(nakupniZaklad(b, db))}</span>
-          {b.odhad ? <span className="num text-muted-foreground">odhad {kcKratce(b.odhad)}</span> : null}
         </div>
-        {k1 ? (
+        {n.odhad.platny != null && (
+          <div className="flex flex-wrap items-center gap-x-2 text-xs">
+            <span className="num text-muted-foreground">odhad {kcKratce(n.odhad.platny)}{n.odhad.rekoBezi ? " (po reko)" : ""}</span>
+            <span className={cn("num rounded px-1.5 py-0.5 font-bold", (n.odhad.rezerva ?? 0) > 0 ? "bg-good/15 text-good" : "bg-bad/10 text-bad")}>
+              rezerva {kcKratce(n.odhad.rezerva)}
+            </span>
+            {n.poReko && <span className="num text-muted-foreground">po reko až {kcKratce(n.poReko)}</span>}
+          </div>
+        )}
+        {n.bezRezervy ? (
+          <div className="rounded-lg bg-bad/10 px-2 py-1 text-xs text-bad">Rezerva vyčerpaná – reko, nový odhad, nebo prodej na trhu</div>
+        ) : k1 ? (
           <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setProdej({ byt: b, kupujici: k1.klient.id })}
             className="flex w-full items-center gap-1 rounded-lg bg-good/10 px-2 py-1 text-left text-xs font-semibold text-good hover:bg-good/20">
             <ArrowRight className="size-3.5 shrink-0" /> {k1.klient.prijmeni} za {kcKratce(n.cena)} <span className="ml-auto font-normal">+{Math.round((n.marze ?? 0) * 100)} %</span>

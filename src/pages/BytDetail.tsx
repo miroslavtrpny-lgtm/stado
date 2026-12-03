@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRightLeft, Hammer, Home, Pencil, Plus, Receipt, Sparkles, Tag, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
-import { bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
+import { odhadBytu, bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
 import { BYT_FAZE, UCEL_NAZEV, type Alokace, type Byt, type Naklad } from "@/lib/types";
 import { datum, kc, pct } from "@/lib/format";
 import { PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } from "@/components/common";
@@ -79,6 +79,28 @@ export default function BytDetail() {
         <Stat icon={Tag} barva="#0891b2" label={b.faze === "prodano" ? "Prodáno za" : "Předpokládaná cena"} value={kc(b.faze === "prodano" ? b.prodejni_cena : (b.prodejni_cena ?? b.predpokladana_cena))} sub={delka != null ? `flip trval ${delka} dní` : b.datum_koupe ? `koupeno ${datum(b.datum_koupe)}` : undefined} />
         <Stat icon={TrendingUp} zvyraznit label={z.odhad ? "Zisk (odhad)" : "Zisk"} value={kc(z.zisk)} sub={z.roi != null ? `ROI ${pct(z.roi)}` : undefined} tone={z.zisk == null ? undefined : z.zisk >= 0 ? "good" : "bad"} />
       </div>
+
+      {(() => {
+        const o = odhadBytu(b, db);
+        if (o.ted == null && o.poReko == null) return (
+          <button onClick={() => setEdit(true)} className="w-full rounded-xl border border-dashed p-3 text-left text-sm text-muted-foreground hover:bg-muted">
+            Doplň odhad z Vala (teď a po rekonstrukci) – podle něj se počítá rezerva a cena pro dalšího klienta.
+          </button>
+        );
+        const tone = o.rezerva == null ? "var(--muted-foreground)" : o.rezerva > 0 ? "var(--good)" : "var(--bad)";
+        return (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border p-3 text-sm" style={{ background: `color-mix(in oklab, ${tone} 8%, var(--card))`, borderColor: `color-mix(in oklab, ${tone} 35%, var(--border))` }}>
+            <span className="font-semibold">Odhad (Valo)</span>
+            <span>teď <b className="num">{kc(o.ted)}</b></span>
+            <span>po reko <b className="num">{kc(o.poReko)}</b></span>
+            <span className="text-muted-foreground">byt stál <b className="num text-foreground">{kc(o.zaklad)}</b></span>
+            <span className="ml-auto font-bold" style={{ color: tone }}>
+              {o.rezerva == null ? "" : o.rezerva > 0 ? `Rezerva ${kc(o.rezerva)}` : "Rezerva vyčerpaná"}
+              {o.rezervaPoReko != null && !o.rekoBezi && o.rezervaPoReko > (o.rezerva ?? 0) ? ` · po reko ${kc(o.rezervaPoReko)}` : ""}
+            </span>
+          </div>
+        );
+      })()}
 
       <div className="grid gap-6 lg:grid-cols-5 [&>*]:min-w-0">
         {b.financovani === "investori" ? (
@@ -184,7 +206,8 @@ export default function BytDetail() {
           <Radek label="Datum prodeje">{b.datum_prodeje ? datum(b.datum_prodeje) : null}</Radek>
           <Radek label="V aktuální fázi od">{b.faze_od ? datum(b.faze_od) : null}</Radek>
           <Radek label="Předpokládaná cena">{kc(b.predpokladana_cena)}</Radek>
-          <Radek label="Odhad banky">{b.odhad ? kc(b.odhad) : null}</Radek>
+          <Radek label="Odhad teď (Valo)">{b.odhad ? kc(b.odhad) : null}</Radek>
+          <Radek label="Odhad po rekonstrukci">{b.odhad_po_reko ? kc(b.odhad_po_reko) : null}</Radek>
           {b.predchozi_id && (() => { const p = db.byty.find((x) => x.id === b.predchozi_id); return p ? <Radek label="Koupeno z bytu"><Link to={`/byty/${p.id}`} className="text-primary hover:underline">{nazevBytu(p)}</Link></Radek> : null; })()}
         </div>
         {b.poznamky && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{b.poznamky}</p>}

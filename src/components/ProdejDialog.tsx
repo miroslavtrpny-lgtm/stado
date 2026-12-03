@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
-import { bytRozdeleni, dnes, jmenoInvestora, jmenoKlienta, klientStav, nakupniZaklad, navrhProdeje, nazevBytu } from "@/lib/calc";
+import { bytRozdeleni, odhadBytu, dnes, jmenoInvestora, jmenoKlienta, klientStav, nakupniZaklad, navrhProdeje, nazevBytu } from "@/lib/calc";
 import type { Byt } from "@/lib/types";
 import { kc, pct } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
   const [cena, setCena] = useState("");
   const [datum, setDatum] = useState(dnes());
   const [odhad, setOdhad] = useState("");
+  const [odhadReko, setOdhadReko] = useState("");
   const [klientovi, setKlientovi] = useState("");
   const [ukladam, setUkladam] = useState(false);
 
@@ -45,6 +46,7 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
     setCena(fmt(navrh.cena));
     setDatum(dnes());
     setOdhad(fmt(byt.odhad ?? 0));
+    setOdhadReko(fmt(byt.odhad_po_reko ?? 0));
     setKlientovi(prodavajici ? fmt(Math.round(Math.max(0, navrh.zisk) / 2 / 1_000) * 1_000) : "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, byt?.id]);
@@ -58,7 +60,8 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
   const kupec = kupujici && kupujici !== MIMO ? db.klienti.find((k) => k.id === kupujici) ?? null : null;
   const kupecStav = kupec ? klientStav(kupec, db) : null;
   const nestaci = kupecStav ? kupecStav.zbyva < c : false;
-  const nadOdhad = num(odhad) > 0 && c > num(odhad);
+  const o = odhadBytu({ ...byt, odhad: num(odhad) || null, odhad_po_reko: num(odhadReko) || null }, db);
+  const nadOdhad = o.platny != null && c > o.platny;
   const nastavPodil = (podilFirmy: number) => setKlientovi(fmt(Math.round((Math.max(0, zisk) * (1 - podilFirmy)) / 1000) * 1000));
 
   const prodat = async () => {
@@ -68,6 +71,7 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
     const ok = await upravit("byty", byt.id, {
       faze: "prodano", faze_od: datum, prodejni_cena: c, datum_prodeje: datum,
       odhad: num(odhad) || null,
+      odhad_po_reko: num(odhadReko) || null,
       stitky: kupec ? [...stitky, `prodáno: ${kupec.prijmeni}`] : stitky,
       ...(prodavajici ? { vyplata_klientovi: kl, vyplaceno_klientovi: false } : {}),
     });
@@ -77,7 +81,7 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
         nazev: byt.nazev ? byt.nazev.replace(/–.*$/, `– byt ${kupec.jmeno.charAt(0)}. ${kupec.prijmeni}`) : null,
         adresa: byt.adresa, mesto: byt.mesto, dispozice: byt.dispozice,
         faze: "koupeno", faze_od: datum, financovani: "klient", klient_id: kupec.id, kupce_nasla_firma: false,
-        kupni_cena: c, datum_koupe: datum, odhad: num(odhad) || null, predchozi_id: byt.id, stitky: [],
+        kupni_cena: c, datum_koupe: datum, odhad: num(odhad) || null, odhad_po_reko: num(odhadReko) || null, predchozi_id: byt.id, stitky: [],
         poznamky: `Koupeno od ${prodavajici ? `klienta ${jmenoKlienta(prodavajici)}` : "firmy"} za ${kc(c)}.`,
       });
       novyId = novy?.id ?? null;
@@ -122,17 +126,27 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
             )}
           </div>
 
+          <div className="space-y-1.5">
+            <Label>Cena</Label>
+            <Input inputMode="numeric" className="num text-base font-semibold" value={cena} onChange={(e) => setCena(fmt(num(e.target.value)))} />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Cena</Label>
-              <Input inputMode="numeric" className="num" value={cena} onChange={(e) => setCena(fmt(num(e.target.value)))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Odhad banky</Label>
+              <Label>Odhad teď (Valo)</Label>
               <Input inputMode="numeric" className="num" placeholder="nepovinné" value={odhad} onChange={(e) => setOdhad(fmt(num(e.target.value)))} />
             </div>
+            <div className="space-y-1.5">
+              <Label>Odhad po reko</Label>
+              <Input inputMode="numeric" className="num" placeholder="nepovinné" value={odhadReko} onChange={(e) => setOdhadReko(fmt(num(e.target.value)))} />
+            </div>
           </div>
-          {nadOdhad && <p className="text-xs font-semibold text-bad">Cena je nad odhadem banky – hypotéka nemusí projít.</p>}
+          {o.platny != null && (
+            <p className={cn("text-xs", nadOdhad ? "font-semibold text-bad" : "text-muted-foreground")}>
+              {nadOdhad
+                ? `Cena je nad platným odhadem ${kc(o.platny)}${o.rekoBezi ? " (po reko)" : ""} – hypotéka nemusí projít.`
+                : `Platí odhad ${kc(o.platny)}${o.rekoBezi ? " (reko běží)" : " (bez reko)"}. Kupci po nákupu zbude rezerva ${kc(o.platny - c)} na další flip.`}
+            </p>
+          )}
           <div className="space-y-1.5">
             <Label>Datum prodeje</Label>
             <Input type="date" value={datum} onChange={(e) => setDatum(e.target.value)} />

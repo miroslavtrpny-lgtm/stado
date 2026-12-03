@@ -154,3 +154,6 @@ alter table byty add column if not exists odhad numeric;
 alter table byty add column if not exists vyplata_klientovi numeric;
 alter table byty add column if not exists vyplaceno_klientovi boolean not null default false;
 alter table byty add column if not exists predchozi_id uuid references byty(id) on delete set null;
+
+-- v1.4: odhad po rekonstrukci (Valo)
+alter table byty add column if not exists odhad_po_reko numeric;

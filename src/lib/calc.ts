@@ -549,10 +549,32 @@ export function nakupniZaklad(b: Byt, db: Pick<DB, "naklady">) {
  * Návrh dalšího prodeje bytu: cena = náklady + 30–40 % (střed 35 %), nejvýš odhad banky.
  * Kupce: klient s dost volným schváleným úvěrem; přednost mají ti bez bytu, pak nejmenší úvěr, který stačí (velké úvěry šetříme na dražší byty).
  */
+/**
+ * Který odhad teď platí: po rekonstrukci (když už reko běží nebo má náklady), jinak současný.
+ * Rezerva = odhad − kolik byt stál současného majitele → kolik se dá ještě „flipnout“ dál.
+ */
+export function odhadBytu(b: Byt, db: Pick<DB, "naklady">) {
+  const n = bytNaklady(b, db);
+  const rekoBezi = n.reko > 0 || b.faze === "rekonstrukce" || (b.faze === "prodej" && (b.rozpocet_reko ?? 0) > 0);
+  const platny = b.odhad_po_reko != null && (rekoBezi || b.odhad == null) ? b.odhad_po_reko : (b.odhad ?? null);
+  const poReko = b.odhad_po_reko ?? null;
+  const zaklad = n.celkem;
+  return {
+    platny, poReko, ted: b.odhad ?? null, rekoBezi, zaklad,
+    rezerva: platny != null ? platny - zaklad : null,
+    rezervaPoReko: poReko != null ? poReko - zaklad : null,
+  };
+}
+
+/**
+ * Návrh dalšího prodeje bytu: cena = náklady + 30–40 % (střed 35 %), nejvýš platný odhad (Valo).
+ * Kupce: klient s dost volným schváleným úvěrem; přednost mají ti bez bytu, pak nejmenší úvěr, který stačí (velké úvěry šetříme na dražší byty).
+ */
 export function navrhProdeje(db: DB, b: Byt, marze = CIL_MARZE.stred) {
   const zaklad = nakupniZaklad(b, db);
+  const o = odhadBytu(b, db);
   const cilova = zaokrouhli(zaklad * (1 + marze));
-  const cena = b.odhad != null ? Math.min(cilova, Math.floor(b.odhad / 10_000) * 10_000) : cilova;
+  const cena = o.platny != null ? Math.min(cilova, Math.floor(o.platny / 10_000) * 10_000) : cilova;
   const kupec = domluvenyKupec(b);
   const kandidati = db.klienti
     .filter((k) => k.id !== b.klient_id && k.faze !== "hotovo" && (!kupec || kupec.toLowerCase().includes(k.prijmeni.toLowerCase())))
@@ -563,7 +585,11 @@ export function navrhProdeje(db: DB, b: Byt, marze = CIL_MARZE.stred) {
   return {
     zaklad, cena, zisk: cena - zaklad, marze: zaklad > 0 ? (cena - zaklad) / zaklad : null,
     rozmezi: [zaokrouhli(zaklad * (1 + CIL_MARZE.min)), zaokrouhli(zaklad * (1 + CIL_MARZE.max))] as const,
-    omezenoOdhadem: b.odhad != null && cilova > b.odhad,
+    omezenoOdhadem: o.platny != null && cilova > o.platny,
+    bezRezervy: o.rezerva != null && o.rezerva <= 0,
+    // když reko ještě neběží, ale po ní je odhad vyšší
+    poReko: !o.rekoBezi && o.poReko != null && o.platny != null && o.poReko > o.platny ? Math.min(cilova, Math.floor(o.poReko / 10_000) * 10_000) : null,
+    odhad: o,
     kandidati,
   };
 }
@@ -610,11 +636,15 @@ export function doporuceneTahy(db: DB): Tah[] {
     .sort((a, c) => c.n.cena - a.n.cena);
   for (const { b, n } of byty) {
     const vlastnik = b.klient_id ? db.klienti.find((k) => k.id === b.klient_id) : null;
+    if (n.bezRezervy) {
+      out.push({ uroven: "tip", bytId: b.id, text: `${nazevBytu(b)}: rezerva pod odhadem je vyčerpaná (odhad ${kcT(n.odhad.platny ?? 0)}, byt stál ${kcT(n.zaklad)}).${n.odhad.poReko && !n.odhad.rekoBezi ? ` Po rekonstrukci odhad ${kcT(n.odhad.poReko)} – udělat reko.` : " Další flip až po novém odhadu, nebo prodej na trhu."}` });
+      continue;
+    }
     const k1 = n.kandidati.find((k) => !pouzito.has(k.klient.id));
     if (k1) pouzito.add(k1.klient.id);
     if (k1)
       out.push({ uroven: "akce", bytId: b.id, klientId: k1.klient.id,
-        text: `${nazevBytu(b)} (${vlastnik ? jmenoKlienta(vlastnik) : "firma"}) → kupec ${jmenoKlienta(k1.klient)} za ${kcT(n.cena)} (+${Math.round((n.marze ?? 0) * 100)} %, zisk ${kcT(n.zisk)}). Z úvěru zbude ${kcT(k1.poNakupu)}.${n.omezenoOdhadem ? " Cena je omezená odhadem banky." : ""}` });
+        text: `${nazevBytu(b)} (${vlastnik ? jmenoKlienta(vlastnik) : "firma"}) → kupec ${jmenoKlienta(k1.klient)} za ${kcT(n.cena)} (+${Math.round((n.marze ?? 0) * 100)} %, zisk ${kcT(n.zisk)}). Z úvěru zbude ${kcT(k1.poNakupu)}.${n.omezenoOdhadem ? " Cena je omezená odhadem." : ""}${n.poReko ? ` Po rekonstrukci až ${kcT(n.poReko)}.` : ""}` });
     else if (n.cena > 0)
       out.push({ uroven: "tip", bytId: b.id, text: `${nazevBytu(b)}: nikdo nemá volný úvěr ${kcT(n.cena)}. Vyřídit úvěr dalšímu klientovi, nebo prodat mimo.` });
   }

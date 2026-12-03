@@ -207,3 +207,19 @@ describe("obchody s klienty", () => {
     expect(p.kandidati[0].klient.prijmeni).toBe("Bednář"); // nejmenší úvěr, který stačí, a nemá byt
   });
 });
+
+describe("odhad a rezerva (Valo)", () => {
+  it("Krupka: bez reko platí odhad 1,3 mil., s reko 1,5 mil.; po 1,5 mil. je rezerva vyčerpaná", async () => {
+    const { navrhProdeje, odhadBytu } = await import("./calc");
+    const db = empty();
+    const richtr = byt("R", { financovani: "klient", klient_id: "RI", kupni_cena: 1_100_000, ostatni_naklady: 0, faze: "koupeno", odhad: 1_300_000, odhad_po_reko: 1_500_000 });
+    db.byty = [richtr];
+    expect(odhadBytu(richtr, db).rezerva).toBe(200_000);
+    expect(navrhProdeje(db, richtr).cena).toBe(1_300_000); // 1,1 × 1,35 = 1,49 → strop odhad 1,3
+    db.byty[0] = { ...richtr, faze: "rekonstrukce" };
+    expect(navrhProdeje(db, db.byty[0]).cena).toBe(1_490_000); // reko běží → strop 1,5 mil.
+    const sed = byt("S", { financovani: "klient", klient_id: "SE", kupni_cena: 1_500_000, ostatni_naklady: 0, faze: "koupeno", odhad: 1_500_000 });
+    db.byty = [sed];
+    expect(navrhProdeje(db, sed).bezRezervy).toBe(true);
+  });
+});
