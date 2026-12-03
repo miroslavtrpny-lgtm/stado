@@ -139,7 +139,24 @@ export const UVER_STAV: { id: UverStav; nazev: string; barva: string }[] = [
   { id: "zamitnut", nazev: "Zamítnut", barva: "#dc2626" },
 ];
 
+/** Záznam o prodeji – podle něj jde prodej vrátit (krok zpět). */
+export interface Historie {
+  id: string;
+  typ: "prodej";
+  data: {
+    byt_id: string;
+    novy_byt_id: string | null;
+    kupec_id: string | null;
+    kupec_faze_pred: string | null;
+    pred: Partial<Byt>; // jak byt vypadal před prodejem
+    popis: string;
+  };
+  vraceno: boolean;
+  created_at: string;
+}
+
 export interface DB {
+  historie: Historie[];
   investori: Investor[];
   pohyby: Pohyb[];
   byty: Byt[];

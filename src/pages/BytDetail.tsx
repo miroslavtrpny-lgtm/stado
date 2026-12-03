@@ -16,6 +16,7 @@ import { bytFields, nakladFields, ocistit } from "@/components/forms";
 import { AlokaceDialog } from "@/components/AlokaceDialog";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
 import { ProdejDialog } from "@/components/ProdejDialog";
+import { KrokZpet } from "@/components/KrokZpet";
 import { cn } from "@/lib/utils";
 
 export default function BytDetail() {
@@ -68,6 +69,7 @@ export default function BytDetail() {
           <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>{BYT_FAZE.map((f) => <SelectItem key={f.id} value={f.id}><span className="inline-block size-2 rounded-full" style={{ background: f.barva }} /> {f.nazev}</SelectItem>)}</SelectContent>
         </Select>
+        {b.faze === "prodano" && <KrokZpet bytId={b.id} label="Vrátit prodej" size="default" />}
         <Button variant="outline" onClick={() => setEdit(true)}><Pencil className="size-4" /> Upravit</Button>
         <Button variant="ghost" size="icon" onClick={() => setDel(true)} aria-label="Smazat"><Trash2 className="size-4" /></Button>
       </PageHeader>

@@ -11,6 +11,7 @@ import { kc, kcKratce, parseCastka } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/common";
 import { ProdejDialog } from "@/components/ProdejDialog";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
+import { KrokZpet } from "@/components/KrokZpet";
 import { FormDialog } from "@/components/FormDialog";
 import { bytFields, novyByt, ocistit } from "@/components/forms";
 import { Button } from "@/components/ui/button";
@@ -92,7 +93,9 @@ export default function Obchody() {
             {n.poReko && <span className="num text-muted-foreground">po reko až {kcKratce(n.poReko)}</span>}
           </div>
         )}
-        {n.bezRezervy ? (
+        {n.zaklad <= 0 ? (
+          <div className="rounded-lg bg-muted px-2 py-1 text-xs text-muted-foreground">Doplň kupní cenu – pak navrhnu kupce</div>
+        ) : n.bezRezervy ? (
           <div className="rounded-lg bg-bad/10 px-2 py-1 text-xs text-bad">Rezerva vyčerpaná – reko, nový odhad, nebo prodej na trhu</div>
         ) : k1 ? (
           <button onPointerDown={(e) => e.stopPropagation()} onClick={() => setProdej({ byt: b, kupujici: k1.klient.id })}
@@ -109,6 +112,7 @@ export default function Obchody() {
   return (
     <div className="space-y-6">
       <PageHeader title="Obchody" sub="Přetáhni byt na klienta = prodej. Firma bere marži, prodávající klient svůj dohodnutý podíl. Cíl: 30–40 % z každého bytu.">
+        <KrokZpet />
         <ZeptejSeClauda label="Zeptat se Clauda" vychoziOtazka="Podívej se na volné úvěry klientů a byty. Navrhni další tahy: komu prodat který byt a za kolik, a za kolik koupit nový byt, aby firma brala 30–40 % a využil se co nejvíc kapitál klientů. Hlídej odhad banky." />
       </PageHeader>
 

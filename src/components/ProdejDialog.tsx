@@ -65,6 +65,13 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
   const prodat = async () => {
     if (c <= 0) return;
     setUkladam(true);
+    // stav před prodejem – pro „Krok zpět“
+    const pred: Partial<Byt> = {
+      faze: byt.faze, faze_od: byt.faze_od, prodejni_cena: byt.prodejni_cena ?? null, datum_prodeje: byt.datum_prodeje ?? null,
+      odhad: byt.odhad ?? null, odhad_po_reko: byt.odhad_po_reko ?? null, stitky: byt.stitky ?? [],
+      vyplata_klientovi: byt.vyplata_klientovi ?? null, vyplaceno_klientovi: byt.vyplaceno_klientovi ?? false,
+    };
+    const kupecFazePred = kupec?.faze ?? null;
     const stitky = (byt.stitky ?? []).filter((t) => !t.toLowerCase().startsWith("kupec"));
     const ok = await upravit("byty", byt.id, {
       faze: "prodano", faze_od: datum, prodejni_cena: c, datum_prodeje: datum,
@@ -84,6 +91,16 @@ export function ProdejDialog({ byt, open, onOpenChange, kupujiciId, onHotovo }: 
       });
       novyId = novy?.id ?? null;
       if (kupec.faze !== "flipuje") await upravit("klienti", kupec.id, { faze: "flipuje" });
+    }
+    if (ok) {
+      await vlozit("historie", {
+        typ: "prodej",
+        vraceno: false,
+        data: {
+          byt_id: byt.id, novy_byt_id: novyId, kupec_id: kupec?.id ?? null, kupec_faze_pred: kupecFazePred, pred,
+          popis: `${nazevBytu(byt)}: ${prodavajici ? jmenoKlienta(prodavajici) : "firma"} → ${kupec ? jmenoKlienta(kupec) : "trh"} za ${kc(c)}`,
+        },
+      });
     }
     setUkladam(false);
     if (ok) {

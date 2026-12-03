@@ -9,7 +9,7 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const supabase: SupabaseClient | null = URL_ && KEY ? createClient(URL_, KEY) : null;
 export const DEMO = !supabase;
 
-const TABULKY: Tabulka[] = ["investori", "pohyby", "byty", "naklady", "alokace", "klienti", "uvery"];
+const TABULKY: Tabulka[] = ["investori", "pohyby", "byty", "naklady", "alokace", "klienti", "uvery", "historie"];
 const LS_KEY = "stado-demo-db";
 
 type Row = { id: string } & Record<string, unknown>;
@@ -31,6 +31,7 @@ function lsLoad(): DB {
     if (raw) {
       const d = JSON.parse(raw) as DB;
       d.uvery ??= []; // starší demo data
+      d.historie ??= [];
       return d;
     }
   } catch {

@@ -12,7 +12,7 @@ interface Store {
   obnovit: () => Promise<void>;
 }
 
-const prazdna: DB = { investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [] };
+const prazdna: DB = { investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [], historie: [] };
 const Ctx = createContext<Store | null>(null);
 
 function chyba(e: unknown) {

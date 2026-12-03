@@ -157,3 +157,17 @@ alter table byty add column if not exists predchozi_id uuid references byty(id) 
 
 -- v1.4: odhad po rekonstrukci (Valo)
 alter table byty add column if not exists odhad_po_reko numeric;
+
+-- v1.5: historie prodejů (krok zpět)
+create table if not exists historie (
+  id uuid primary key default gen_random_uuid(),
+  typ text not null,
+  data jsonb not null,
+  vraceno boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table historie enable row level security;
+drop policy if exists "prihlaseny" on historie;
+create policy "prihlaseny" on historie for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on historie to authenticated;
+revoke all on historie from anon;
