@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
-import { bytFinancovani, bytNaklady, bytZisk, dnes, investorStav, jmenoInvestora, jmenoKlienta, klientStav, nazevBytu } from "@/lib/calc";
+import { aktualniByty, retezBytu, bytFinancovani, bytNaklady, bytZisk, dnes, investorStav, jmenoInvestora, jmenoKlienta, klientStav, nazevBytu } from "@/lib/calc";
 import { BYT_FAZE, INVESTOR_FAZE, KLIENT_FAZE, UCEL_NAZEV, type Byt, type Investor, type Klient } from "@/lib/types";
 import { kcKratce } from "@/lib/format";
 import { Kanban } from "@/components/Kanban";
@@ -31,7 +31,7 @@ export default function Nastenka() {
   const q = hledat.trim().toLowerCase();
   const sedi = (texty: (string | null | undefined)[]) => !q || texty.some((t) => t?.toLowerCase().includes(q));
 
-  const byty = useMemo(() => db.byty.filter((b) =>
+  const byty = useMemo(() => aktualniByty(db).filter((b) =>
     sedi([nazevBytu(b), b.mesto, b.dispozice, b.poznamky]) &&
     (stitek === "vse" || b.stitky.includes(stitek)) &&
     (mesto === "vse" || b.mesto === mesto) &&
@@ -47,6 +47,7 @@ export default function Nastenka() {
     if (faze === "koupeno" && !b.datum_koupe) patch.datum_koupe = dnes();
     if (faze === "prodano" && !b.datum_prodeje) patch.datum_prodeje = dnes();
     void upravit("byty", b.id, patch);
+    void vlozit("historie", { typ: "faze", data: { byt_id: b.id, z: b.faze, na: faze }, vraceno: false });
     if (faze === "prodano" && b.prodejni_cena == null) toast("Doplň skutečnou prodejní cenu", { description: nazevBytu(b), action: { label: "Otevřít", onClick: () => nav(`/byty/${b.id}`) } });
   };
 
@@ -142,6 +143,12 @@ export default function Nastenka() {
     return (
       <div className="space-y-1.5">
         <div className="font-medium leading-snug">{nazevBytu(b)}</div>
+        {(() => {
+          const r = retezBytu(db, b);
+          if (r.length < 2) return null;
+          const jm = (x: Byt) => (x.financovani === "klient" ? db.klienti.find((k) => k.id === x.klient_id)?.prijmeni ?? "?" : "firma");
+          return <div className="truncate text-[11px] font-medium text-primary">↻ {r.map(jm).join(" → ")}</div>;
+        })()}
         <div className="text-xs text-muted-foreground">{[b.dispozice, b.financovani === "klient" ? `klient: ${klient ? jmenoKlienta(klient) : "?"}` : `${f.poInvestorech.size} investorů`].filter(Boolean).join(" · ")}</div>
         <div className="num flex flex-wrap gap-x-3 text-xs">
           {n.celkem > 0 && <span>Náklady {kcKratce(n.celkem)}</span>}

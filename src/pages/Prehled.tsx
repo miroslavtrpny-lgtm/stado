@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowRight, Banknote, Building2, CalendarClock, CheckCircle2, Clock, Coins, Hammer, Landmark, Lightbulb, PiggyBank, Siren, Timer, TrendingUp, Users, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "@/lib/store";
-import { doporuceni, jmenoInvestora, nazevBytu, prehled, ziskFirmy, ziskPoMesicich, type Doporuceni } from "@/lib/calc";
+import { aktualniByty, doporuceni, jmenoInvestora, nazevBytu, prehled, ziskFirmy, ziskPoMesicich, type Doporuceni } from "@/lib/calc";
 import { BYT_FAZE } from "@/lib/types";
 import { datum, kc, kcKratce, pct, sklon } from "@/lib/format";
 import { PageHeader, Panel, Prazdne, Stat } from "@/components/common";
@@ -58,7 +58,7 @@ export default function Prehled() {
     { nazev: "V rekonstrukci", hodnota: p.vReko, barva: "#ea580c" },
     { nazev: "Volné", hodnota: p.volne, barva: "#16a34a" },
   ].filter((x) => x.hodnota > 0);
-  const faze = BYT_FAZE.map((f) => ({ id: f.id, nazev: f.nazev, pocet: db.byty.filter((b) => b.faze === f.id).length, barva: f.barva }));
+  const faze = BYT_FAZE.map((f) => ({ id: f.id, nazev: f.nazev, pocet: aktualniByty(db).filter((b) => b.faze === f.id).length, barva: f.barva }));
   const top = [...p.stavy].filter((x) => !x.i.je_firma).sort((a, b) => b.s.kapital - a.s.kapital);
 
   return (
@@ -179,7 +179,7 @@ export default function Prehled() {
               <li key={f.id} className="flex items-center gap-3 text-sm">
                 <span className="w-28 shrink-0 truncate text-muted-foreground sm:w-32">{f.nazev}</span>
                 <div className="h-5 min-w-0 flex-1 overflow-hidden rounded bg-muted">
-                  <div className="h-full rounded" style={{ width: `${Math.max(f.pocet ? 6 : 0, (f.pocet / Math.max(1, db.byty.length)) * 100)}%`, background: f.barva }} />
+                  <div className="h-full rounded" style={{ width: `${Math.max(f.pocet ? 6 : 0, (f.pocet / Math.max(1, aktualniByty(db).length)) * 100)}%`, background: f.barva }} />
                 </div>
                 <span className="num w-6 text-right font-semibold">{f.pocet}</span>
               </li>

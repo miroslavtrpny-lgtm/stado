@@ -652,3 +652,84 @@ export function doporuceneTahy(db: DB): Tah[] {
     out.push({ uroven: "tip", klientId: x.klient.id, text: `${jmenoKlienta(x.klient)}: volný úvěr ${kcT(x.zbyva)} → kup byt do ${kcT(x.kupitDo)} a prodej ho tomuto klientovi za ~${kcT(x.prodatZa)}.` });
   return out;
 }
+
+
+// ---------- Jeden fyzický byt = řetěz záznamů (každý prodej klientovi založí záznam nového majitele) ----------
+
+export const nasledovnik = (db: Pick<DB, "byty">, b: Byt) => db.byty.find((x) => x.predchozi_id === b.id) ?? null;
+
+/** Celý řetěz od prvního majitele po aktuálního. */
+export function retezBytu(db: Pick<DB, "byty">, b: Byt): Byt[] {
+  let prvni = b;
+  const videno = new Set<string>([b.id]);
+  while (prvni.predchozi_id) {
+    const p = db.byty.find((x) => x.id === prvni.predchozi_id);
+    if (!p || videno.has(p.id)) break;
+    videno.add(p.id);
+    prvni = p;
+  }
+  const out = [prvni];
+  let dalsi = nasledovnik(db, prvni);
+  while (dalsi && !out.includes(dalsi)) {
+    out.push(dalsi);
+    dalsi = nasledovnik(db, dalsi);
+  }
+  return out;
+}
+
+/** Aktuální záznam každého fyzického bytu (ten, který už nemá nástupce). */
+export function aktualniByty(db: Pick<DB, "byty">): Byt[] {
+  const maNastupce = new Set(db.byty.map((b) => b.predchozi_id).filter(Boolean) as string[]);
+  return db.byty.filter((b) => !maNastupce.has(b.id));
+}
+
+export interface Udalost {
+  datum: string;
+  typ: "koupe" | "prodej" | "reko" | "faze";
+  text: string;
+  detail?: string;
+  bytId: string;
+}
+
+/** Co se s bytem dělo – pro historii v detailu bytu. */
+export function udalostiBytu(db: DB, b: Byt): Udalost[] {
+  const out: Udalost[] = [];
+  const kdo = (x: Byt) => {
+    if (x.financovani === "klient" && x.klient_id) {
+      const k = db.klienti.find((y) => y.id === x.klient_id);
+      return k ? jmenoKlienta(k) : "klient";
+    }
+    return "Firma";
+  };
+  const retez = retezBytu(db, b);
+  retez.forEach((r, i) => {
+    if (i === 0)
+      out.push({ datum: r.datum_koupe ?? r.created_at.slice(0, 10), typ: "koupe", bytId: r.id, text: `${kdo(r)} koupil(a) byt za ${kcT(r.kupni_cena ?? 0)}`, detail: r.ostatni_naklady ? `+ poplatky ${kcT(r.ostatni_naklady)}` : undefined });
+    for (const n of db.naklady.filter((x) => x.byt_id === r.id))
+      out.push({ datum: n.datum ?? r.created_at.slice(0, 10), typ: "reko", bytId: r.id, text: `Rekonstrukce: ${n.popis} – ${kcT(n.castka)}`, detail: n.dodavatel ?? undefined });
+    for (const h of db.historie ?? [])
+      if (h.typ === "faze" && h.data.byt_id === r.id) {
+        const z = h.data.z, na = h.data.na;
+        out.push({ datum: h.created_at.slice(0, 10), typ: "faze", bytId: r.id, text: `Fáze: ${fazeNazev(z)} → ${fazeNazev(na)}` });
+      }
+    if (r.faze === "prodano" && r.prodejni_cena != null) {
+      const dalsi = retez[i + 1];
+      const komu = dalsi ? kdo(dalsi) : "mimo naše klienty";
+      const z = bytZisk(r, db).zisk ?? 0;
+      let detail: string;
+      if (r.financovani === "klient") {
+        const f = klientskyFlip(r, db);
+        detail = `zisk ${kcT(z)}: ${kdo(r)} ${kcT(f.klientovi ?? 0)}, firma ${kcT(f.poplatek ?? 0)}${f.rucne && r.vyplaceno_klientovi ? " (vyplaceno)" : ""}`;
+      } else {
+        const rz = bytRozdeleni(r, db);
+        detail = rz.radky.length ? `zisk ${kcT(z)}: firma ${kcT(rz.firmaZisk ?? 0)}, investoři ${kcT(z - (rz.firmaZisk ?? 0))}` : `marže firmy ${kcT(z)}`;
+      }
+      out.push({ datum: r.datum_prodeje ?? (dalsi?.datum_koupe ?? dalsi?.created_at.slice(0, 10) ?? r.created_at.slice(0, 10)), typ: "prodej", bytId: r.id, text: `${kdo(r)} → ${komu} za ${kcT(r.prodejni_cena)}`, detail });
+    }
+  });
+  const poradi = { koupe: 0, reko: 1, faze: 2, prodej: 3 };
+  return out.sort((a, c) => a.datum.localeCompare(c.datum) || poradi[a.typ] - poradi[c.typ]);
+}
+
+const FAZE_N: Record<string, string> = { hledani: "Hledá se byt", sporime: "Šetříme na byt", rezervace: "Rezervováno", koupeno: "Koupeno", rekonstrukce: "Rekonstrukce", prodej: "V prodeji", prodano: "Prodáno" };
+const fazeNazev = (f: string) => FAZE_N[f] ?? f;

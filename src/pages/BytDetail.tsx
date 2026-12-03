@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRightLeft, Hammer, Home, Pencil, Plus, Receipt, Sparkles, Tag, Trash2, TrendingUp } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, History, ShoppingCart, Activity, Hammer, Home, Pencil, Plus, Receipt, Sparkles, Tag, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
-import { odhadBytu, bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
+import { retezBytu, udalostiBytu, odhadBytu, bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
 import { BYT_FAZE, UCEL_NAZEV, type Alokace, type Byt, type Naklad } from "@/lib/types";
 import { datum, kc, pct } from "@/lib/format";
 import { PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } from "@/components/common";
@@ -53,6 +53,7 @@ export default function BytDetail() {
     if (f === "koupeno" && !b.datum_koupe) patch.datum_koupe = dnes();
     if (f === "prodano" && !b.datum_prodeje) patch.datum_prodeje = dnes();
     void upravit("byty", b.id, patch);
+    void vlozit("historie", { typ: "faze", data: { byt_id: b.id, z: b.faze, na: f }, vraceno: false });
   };
 
   const pouzitNavrh = async () => {
@@ -81,6 +82,18 @@ export default function BytDetail() {
         <Stat icon={Tag} barva="#0891b2" label={b.faze === "prodano" ? "Prodáno za" : "Předpokládaná cena"} value={kc(b.faze === "prodano" ? b.prodejni_cena : (b.prodejni_cena ?? b.predpokladana_cena))} sub={delka != null ? `flip trval ${delka} dní` : b.datum_koupe ? `koupeno ${datum(b.datum_koupe)}` : undefined} />
         <Stat icon={TrendingUp} zvyraznit label={z.odhad ? "Zisk (odhad)" : "Zisk"} value={kc(z.zisk)} sub={z.roi != null ? `ROI ${pct(z.roi)}` : undefined} tone={z.zisk == null ? undefined : z.zisk >= 0 ? "good" : "bad"} />
       </div>
+
+      {(() => {
+        const r = retezBytu(db, b);
+        const aktualni = r[r.length - 1];
+        if (aktualni.id === b.id) return null;
+        const majitel = aktualni.financovani === "klient" ? db.klienti.find((k) => k.id === aktualni.klient_id) : null;
+        return (
+          <Link to={`/byty/${aktualni.id}`} className="flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm font-medium text-primary hover:bg-primary/15">
+            <History className="size-4" /> Starší záznam tohoto bytu. Teď ho vlastní {majitel ? jmenoKlienta(majitel) : "firma"} – otevřít aktuální stav →
+          </Link>
+        );
+      })()}
 
       {(() => {
         const o = odhadBytu(b, db);
@@ -200,6 +213,30 @@ export default function BytDetail() {
         </Panel>
       </div>
 
+      <Panel title={<span className="flex items-center gap-2"><History className="size-4" /> Historie bytu</span>}>
+        {(() => {
+          const u = udalostiBytu(db, b);
+          if (!u.length) return <Prazdne>Zatím žádné záznamy.</Prazdne>;
+          const ikona = { koupe: ShoppingCart, prodej: ArrowRightLeft, reko: Hammer, faze: Activity } as const;
+          const barva = { koupe: "#2563eb", prodej: "#16a34a", reko: "#ea580c", faze: "#64748b" } as const;
+          return (
+            <ol className="relative ml-3 border-l pl-5">
+              {u.map((x, i) => {
+                const I = ikona[x.typ];
+                return (
+                  <li key={i} className="relative pb-4 last:pb-0">
+                    <span className="absolute -left-[31px] top-0 flex size-6 items-center justify-center rounded-full border-2 border-card" style={{ background: barva[x.typ], color: "#fff" }}><I className="size-3" /></span>
+                    <div className="text-xs text-muted-foreground">{datum(x.datum)}</div>
+                    <div className={cn("text-sm font-medium", x.bytId !== b.id && x.typ !== "faze" && "")}>{x.text}</div>
+                    {x.detail && <div className="text-xs text-muted-foreground">{x.detail}</div>}
+                  </li>
+                );
+              })}
+            </ol>
+          );
+        })()}
+      </Panel>
+
       <Panel title="Údaje">
         <div className="grid gap-x-8 sm:grid-cols-2">
           <Radek label="Adresa">{b.adresa}</Radek>
@@ -218,7 +255,10 @@ export default function BytDetail() {
       <FormDialog open={edit} onOpenChange={setEdit} title="Upravit byt" wide fields={bytFields(db)} initial={{ ...b }}
         onSubmit={(v) => {
           const patch = ocistit<Byt>(v);
-          if (patch.faze !== b.faze) patch.faze_od = dnes();
+          if (patch.faze !== b.faze) {
+            patch.faze_od = dnes();
+            void vlozit("historie", { typ: "faze", data: { byt_id: b.id, z: b.faze, na: patch.faze as string }, vraceno: false });
+          }
           if (patch.financovani === "investori") patch.klient_id = null;
           return upravit("byty", b.id, patch);
         }} />

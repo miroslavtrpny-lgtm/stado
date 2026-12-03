@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { KanbanSquare, Plus, Search } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { bytNaklady, bytZisk, delkaFlipu, jmenoKlienta, nazevBytu } from "@/lib/calc";
+import { aktualniByty, retezBytu, bytNaklady, bytZisk, delkaFlipu, jmenoKlienta, nazevBytu } from "@/lib/calc";
 import { BYT_FAZE, type Byt } from "@/lib/types";
 import { datum, kc, pct } from "@/lib/format";
 import { FazeBadge, PageHeader, Prazdne, Stitky } from "@/components/common";
@@ -23,7 +23,8 @@ export default function Byty() {
   const q = hledat.trim().toLowerCase();
   const mesta = [...new Set(db.byty.map((b) => b.mesto).filter(Boolean) as string[])].sort();
 
-  const rows = db.byty
+  const fyzicke = aktualniByty(db);
+  const rows = fyzicke
     .filter((b) => !q || [nazevBytu(b), b.mesto, b.dispozice, b.poznamky].some((t) => t?.toLowerCase().includes(q)))
     .filter((b) => faze === "vse" || (faze === "aktivni" ? b.faze !== "prodano" : b.faze === faze))
     .filter((b) => mesto === "vse" || b.mesto === mesto)
@@ -31,7 +32,7 @@ export default function Byty() {
 
   return (
     <div>
-      <PageHeader title="Byty" sub={`${db.byty.length} celkem`}>
+      <PageHeader title="Byty" sub={`${fyzicke.length} bytů`}>
         <Button variant="outline" asChild><Link to="/nastenka"><KanbanSquare className="size-4" /> Nástěnka</Link></Button>
         <Button onClick={() => setNovy(true)}><Plus className="size-4" /> Nový byt</Button>
       </PageHeader>
@@ -71,6 +72,7 @@ export default function Byty() {
                   <div className="font-medium leading-snug">{nazevBytu(b)}</div>
                   <FazeBadge {...f} />
                 </div>
+                {retezBytu(db, b).length > 1 && <div className="mt-0.5 text-[11px] font-medium text-primary">↻ {retezBytu(db, b).length - 1}× přeprodán · teď {b.financovani === "klient" ? db.klienti.find((x) => x.id === b.klient_id)?.prijmeni : "firma"}</div>}
                 <div className="mt-1 text-xs text-muted-foreground">{[b.dispozice, b.financovani === "klient" ? `klient ${k ? jmenoKlienta(k) : ""}` : "investoři", b.datum_koupe && `koupeno ${datum(b.datum_koupe)}`, d != null && `${d} dní`].filter(Boolean).join(" · ")}</div>
                 <div className="num mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div><div className="text-muted-foreground">Kupní</div>{kc(b.kupni_cena)}</div>

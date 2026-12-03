@@ -223,3 +223,24 @@ describe("odhad a rezerva (Valo)", () => {
     expect(navrhProdeje(db, sed).bezRezervy).toBe(true);
   });
 });
+
+describe("jeden fyzický byt", () => {
+  it("řetěz firma → Richtr → Sedláček je na nástěnce jednou a má historii", async () => {
+    const { aktualniByty, retezBytu, udalostiBytu } = await import("./calc");
+    const db = empty();
+    db.klienti = [
+      { id: "R", jmeno: "Jan", prijmeni: "Richtr", rodne_cislo: null, datum_narozeni: null, ulice: null, mesto: null, psc: null, email: null, telefon: null, banka: null, vyse_uveru: null, datum_schvaleni: null, faze: "flipuje", stitky: [], poznamky: null, created_at: T },
+      { id: "S", jmeno: "Martin", prijmeni: "Sedláček", rodne_cislo: null, datum_narozeni: null, ulice: null, mesto: null, psc: null, email: null, telefon: null, banka: null, vyse_uveru: null, datum_schvaleni: null, faze: "flipuje", stitky: [], poznamky: null, created_at: T },
+    ];
+    db.byty = [
+      byt("F", { financovani: "investori", kupni_cena: 780_000, ostatni_naklady: 0, faze: "prodano", prodejni_cena: 1_100_000, datum_koupe: "2026-11-01" }),
+      byt("RB", { financovani: "klient", klient_id: "R", kupni_cena: 1_100_000, ostatni_naklady: 0, faze: "prodano", prodejni_cena: 1_500_000, vyplata_klientovi: 200_000, predchozi_id: "F", datum_koupe: "2026-11-10", datum_prodeje: "2026-12-03" }),
+      byt("SB", { financovani: "klient", klient_id: "S", kupni_cena: 1_500_000, predchozi_id: "RB", datum_koupe: "2026-12-03" }),
+    ];
+    expect(aktualniByty(db).map((b) => b.id)).toEqual(["SB"]);
+    expect(retezBytu(db, db.byty[0]).map((b) => b.id)).toEqual(["F", "RB", "SB"]);
+    const u = udalostiBytu(db, db.byty[2]);
+    expect(u.map((x) => x.typ)).toEqual(["koupe", "prodej", "prodej"]);
+    expect(u[2].detail?.replace(/\s/g, " ")).toContain("Jan Richtr 200 000 Kč, firma 200 000 Kč");
+  });
+});

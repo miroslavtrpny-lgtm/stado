@@ -140,7 +140,7 @@ export const UVER_STAV: { id: UverStav; nazev: string; barva: string }[] = [
 ];
 
 /** Záznam o prodeji – podle něj jde prodej vrátit (krok zpět). */
-export interface Historie {
+export interface HistorieProdej {
   id: string;
   typ: "prodej";
   data: {
@@ -154,6 +154,14 @@ export interface Historie {
   vraceno: boolean;
   created_at: string;
 }
+export interface HistorieFaze {
+  id: string;
+  typ: "faze";
+  data: { byt_id: string; z: string; na: string };
+  vraceno: boolean;
+  created_at: string;
+}
+export type Historie = HistorieProdej | HistorieFaze;
 
 export interface DB {
   historie: Historie[];

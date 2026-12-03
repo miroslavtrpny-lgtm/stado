@@ -1,6 +1,6 @@
 // Krok zpět: vrácení prodeje bytu (obnoví prodávající byt, smaže byt kupujícího, vrátí stav klienta).
 import { jeAktivni, jmenoKlienta, nazevBytu } from "./calc";
-import type { Byt, DB, Historie, Klient } from "./types";
+import type { Byt, DB, HistorieProdej, Klient } from "./types";
 
 export interface Prodej {
   bytId: string; // prodaný byt (prodávající)
@@ -8,7 +8,7 @@ export interface Prodej {
   kupecId: string | null;
   cas: string;
   popis: string;
-  log: Historie | null;
+  log: HistorieProdej | null;
 }
 
 const kc = (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString("cs-CZ") + " Kč");
