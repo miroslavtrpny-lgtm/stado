@@ -9,7 +9,7 @@ import { FazeBadge, PageHeader, Prazdne, Stitky } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { FormDialog } from "@/components/FormDialog";
+import { NovyBytDialog } from "@/components/NovyBytDialog";
 import { bytFields, novyByt, ocistit } from "@/components/forms";
 import { cn } from "@/lib/utils";
 
@@ -85,8 +85,7 @@ export default function Byty() {
           })}
         </div>
       )}
-      <FormDialog open={novy} onOpenChange={setNovy} title="Nový byt" wide fields={bytFields(db)} initial={novyByt()}
-        onSubmit={async (v) => { const r = await vlozit("byty", ocistit<Byt>(v)); if (r) nav(`/byty/${r.id}`); return !!r; }} />
+      <NovyBytDialog open={novy} onOpenChange={setNovy} onHotovo={(id) => nav(`/byty/${id}`)} />
     </div>
   );
 }

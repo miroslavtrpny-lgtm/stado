@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FormDialog } from "@/components/FormDialog";
+import { NovyBytDialog } from "@/components/NovyBytDialog";
 import { bytFields, novyByt, ocistit, vsechnyStitky } from "@/components/forms";
 
 type Pohled = "byty" | "investori" | "klienti";
@@ -129,8 +129,7 @@ export default function Nastenka() {
         />
       )}
 
-      <FormDialog open={novy} onOpenChange={setNovy} title="Nový byt" wide fields={bytFields(db)} initial={novyByt()}
-        onSubmit={async (v) => { const r = await vlozit("byty", ocistit<Byt>(v)); if (r) nav(`/byty/${r.id}`); return !!r; }} />
+      <NovyBytDialog open={novy} onOpenChange={setNovy} onHotovo={(id) => nav(`/byty/${id}`)} />
     </div>
   );
 
@@ -154,7 +153,7 @@ export default function Nastenka() {
           {n.celkem > 0 && <span>Náklady {kcKratce(n.celkem)}</span>}
           {z.zisk != null && <span className={z.zisk >= 0 ? "text-good" : "text-bad"}>{z.odhad ? "≈ " : ""}zisk {kcKratce(z.zisk)}</span>}
         </div>
-        {chybi > 1000 && b.faze !== "hledani" && <div className="text-xs font-medium text-warn">Chybí pokrýt {kcKratce(chybi)}</div>}
+        {chybi > 1000 && b.faze !== "hledani" && <div className="text-xs font-medium text-primary">Peníze firmy {kcKratce(chybi)}</div>}
         <Stitky items={b.stitky} />
       </div>
     );

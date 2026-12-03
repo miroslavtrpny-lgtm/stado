@@ -8,6 +8,7 @@ import { datum, kc } from "@/lib/format";
 import { FazeBadge, PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/FormDialog";
+import { NovyBytDialog } from "@/components/NovyBytDialog";
 import { bytFields, klientFields, novyByt, ocistit, uverFields } from "@/components/forms";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -139,8 +140,7 @@ export default function KlientDetail() {
 
       <FormDialog open={edit} onOpenChange={setEdit} title="Upravit klienta" wide fields={klientFields(db)} initial={{ ...k }}
         onSubmit={(v) => upravit("klienti", k.id, ocistit<Klient>(v))} />
-      <FormDialog open={novyBytOpen} onOpenChange={setNovyByt} title="Nový byt klienta" wide fields={bytFields(db)} initial={novyByt({ financovani: "klient", klient_id: k.id })}
-        onSubmit={async (v) => { const r = await vlozit("byty", ocistit<Byt>(v)); if (r) nav(`/byty/${r.id}`); return !!r; }} />
+      <NovyBytDialog open={novyBytOpen} onOpenChange={setNovyByt} preset={{ kupuje: k.id, faze: "koupeno" }} onHotovo={(id) => nav(`/byty/${id}`)} />
       <FormDialog open={!!uver} onOpenChange={(o) => !o && setUver(null)} title={uver?.id ? "Upravit úvěr" : "Nový úvěr"} fields={uverFields} initial={uver ?? {}}
         onSubmit={async (v) => {
           const row = { banka: (v.banka as string) ?? null, castka: v.castka as number, stav: (v.stav as Uver["stav"]) ?? "ceka", datum: (v.datum as string) ?? null, poznamka: (v.poznamka as string) ?? null };

@@ -88,3 +88,67 @@ export async function vratitProdej(db: DB, p: Prodej, ops: Ops): Promise<boolean
   if (p.log) await ops.upravit("historie", p.log.id, { vraceno: true });
   return true;
 }
+
+// ---------- Krok zpět pro jakoukoli poslední akci ----------
+
+export interface Akce {
+  typ: "prodej" | "novy" | "faze";
+  cas: string;
+  popis: string;
+  bytId: string;
+  prodej?: Prodej;
+  logId?: string;
+  z?: string;
+  na?: string;
+}
+
+const FAZE: Record<string, string> = { hledani: "Hledá se byt", sporime: "Šetříme na byt", rezervace: "Rezervováno", koupeno: "Koupeno", rekonstrukce: "Rekonstrukce", prodej: "V prodeji", prodano: "Prodáno" };
+
+/** Všechny akce, které jde vrátit, od nejnovější. */
+export function akce(db: DB): Akce[] {
+  const out: Akce[] = prodeje(db).map((p) => ({ typ: "prodej" as const, cas: p.cas, popis: `Prodej: ${p.popis}`, bytId: p.bytId, prodej: p, logId: p.log?.id }));
+  for (const h of db.historie ?? []) {
+    if (h.vraceno) continue;
+    const b = db.byty.find((x) => x.id === h.data.byt_id);
+    if (!b) continue;
+    if (h.typ === "novy") out.push({ typ: "novy", cas: h.created_at, popis: `Založení bytu: ${h.data.popis}`, bytId: b.id, logId: h.id });
+    if (h.typ === "faze" && b.faze === h.data.na)
+      out.push({ typ: "faze", cas: h.created_at, popis: `Změna fáze: ${nazevBytu(b)} – ${FAZE[h.data.z] ?? h.data.z} → ${FAZE[h.data.na] ?? h.data.na}`, bytId: b.id, logId: h.id, z: h.data.z, na: h.data.na });
+  }
+  return out.sort((a, b) => b.cas.localeCompare(a.cas));
+}
+
+export function lzeVratitAkci(db: DB, a: Akce): string | null {
+  if (a.typ === "prodej" && a.prodej) return lzeVratit(db, a.prodej);
+  if (a.typ === "novy") {
+    const b = db.byty.find((x) => x.id === a.bytId);
+    if (!b) return null;
+    if (b.faze === "prodano" || db.byty.some((x) => x.predchozi_id === b.id)) return "Byt už byl prodán – nejdřív vrať jeho prodej.";
+  }
+  return null;
+}
+
+export function coSeSmazeAkce(db: DB, a: Akce): string[] {
+  if (a.typ === "prodej" && a.prodej) return coSeSmaze(db, a.prodej);
+  if (a.typ === "novy") {
+    const n = db.naklady.filter((x) => x.byt_id === a.bytId).length;
+    const al = db.alokace.filter((x) => x.byt_id === a.bytId).length;
+    return [n ? `${n} nákladů na rekonstrukci` : "", al ? `${al} přiřazení investorů` : ""].filter(Boolean);
+  }
+  return [];
+}
+
+export async function vratitAkci(db: DB, a: Akce, ops: Ops): Promise<boolean> {
+  if (a.typ === "prodej" && a.prodej) return vratitProdej(db, a.prodej, ops);
+  if (a.typ === "novy") {
+    if (!(await ops.smazat("byty", a.bytId))) return false;
+    if (a.logId) await ops.upravit("historie", a.logId, { vraceno: true });
+    return true;
+  }
+  if (a.typ === "faze" && a.z) {
+    if (!(await ops.upravit("byty", a.bytId, { faze: a.z }))) return false;
+    if (a.logId) await ops.upravit("historie", a.logId, { vraceno: true });
+    return true;
+  }
+  return false;
+}

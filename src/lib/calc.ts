@@ -704,7 +704,7 @@ export function udalostiBytu(db: DB, b: Byt): Udalost[] {
   const retez = retezBytu(db, b);
   retez.forEach((r, i) => {
     if (i === 0)
-      out.push({ datum: r.datum_koupe ?? r.created_at.slice(0, 10), typ: "koupe", bytId: r.id, text: `${kdo(r)} koupil(a) byt za ${kcT(r.kupni_cena ?? 0)}`, detail: r.ostatni_naklady ? `+ poplatky ${kcT(r.ostatni_naklady)}` : undefined });
+      out.push({ datum: r.datum_koupe ?? r.created_at.slice(0, 10), typ: "koupe", bytId: r.id, text: `Koupě: ${kdo(r)} za ${kcT(r.kupni_cena ?? 0)}`, detail: r.ostatni_naklady ? `+ poplatky ${kcT(r.ostatni_naklady)}` : undefined });
     for (const n of db.naklady.filter((x) => x.byt_id === r.id))
       out.push({ datum: n.datum ?? r.created_at.slice(0, 10), typ: "reko", bytId: r.id, text: `Rekonstrukce: ${n.popis} – ${kcT(n.castka)}`, detail: n.dodavatel ?? undefined });
     for (const h of db.historie ?? [])
@@ -724,7 +724,7 @@ export function udalostiBytu(db: DB, b: Byt): Udalost[] {
         const rz = bytRozdeleni(r, db);
         detail = rz.radky.length ? `zisk ${kcT(z)}: firma ${kcT(rz.firmaZisk ?? 0)}, investoři ${kcT(z - (rz.firmaZisk ?? 0))}` : `marže firmy ${kcT(z)}`;
       }
-      out.push({ datum: r.datum_prodeje ?? (dalsi?.datum_koupe ?? dalsi?.created_at.slice(0, 10) ?? r.created_at.slice(0, 10)), typ: "prodej", bytId: r.id, text: `${kdo(r)} → ${komu} za ${kcT(r.prodejni_cena)}`, detail });
+      out.push({ datum: r.datum_prodeje ?? (dalsi?.datum_koupe ?? dalsi?.created_at.slice(0, 10) ?? r.created_at.slice(0, 10)), typ: "prodej", bytId: r.id, text: `Prodej: ${kdo(r)} → ${komu} za ${kcT(r.prodejni_cena)}`, detail });
     }
   });
   const poradi = { koupe: 0, reko: 1, faze: 2, prodej: 3 };

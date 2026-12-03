@@ -161,7 +161,14 @@ export interface HistorieFaze {
   vraceno: boolean;
   created_at: string;
 }
-export type Historie = HistorieProdej | HistorieFaze;
+export interface HistorieNovy {
+  id: string;
+  typ: "novy";
+  data: { byt_id: string; popis: string };
+  vraceno: boolean;
+  created_at: string;
+}
+export type Historie = HistorieProdej | HistorieFaze | HistorieNovy;
 
 export interface DB {
   historie: Historie[];

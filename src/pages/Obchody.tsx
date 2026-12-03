@@ -12,8 +12,7 @@ import { PageHeader, Stat } from "@/components/common";
 import { ProdejDialog } from "@/components/ProdejDialog";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
 import { KrokZpet } from "@/components/KrokZpet";
-import { FormDialog } from "@/components/FormDialog";
-import { bytFields, novyByt, ocistit } from "@/components/forms";
+import { NovyBytDialog, type NovyBytPreset } from "@/components/NovyBytDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -46,7 +45,7 @@ export default function Obchody() {
   const [tazeny, setTazeny] = useState<Byt | null>(null);
   const [nakup, setNakup] = useState("800 000");
   const [marze, setMarze] = useState(CIL_MARZE.stred);
-  const [novy, setNovy] = useState<Partial<Byt> | null>(null);
+  const [novy, setNovy] = useState<NovyBytPreset | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }));
 
   const kf = kapitalFirmy(db);
@@ -160,7 +159,7 @@ export default function Obchody() {
                   </div>
                 </>
               ) : <p className="text-sm text-warn">Na {kc(plan.cena)} teď nemá nikdo volný schválený úvěr.</p>}
-              <Button size="sm" onClick={() => setNovy(novyByt({ faze: "rezervace", financovani: "investori", kupni_cena: nakupCislo, predpokladana_cena: plan.cena, stitky: plan.kandidati[0] ? [`kupec: ${plan.kandidati[0].klient.prijmeni}`] : [] }))}>
+              <Button size="sm" onClick={() => setNovy({ faze: "rezervace", kupuje: "firma", kupni: nakupCislo, prodatZa: plan.cena, kupec: plan.kandidati[0]?.klient.id, marze })}>
                 <Plus className="size-4" /> Založit tento byt
               </Button>
             </div>
@@ -199,7 +198,7 @@ export default function Obchody() {
             </div>
           }>
             {firemni.map((b) => <Karta key={b.id} id={b.id}><KartaBytu b={b} /></Karta>)}
-            <button onClick={() => setNovy(novyByt({ faze: "hledani", financovani: "investori" }))} className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground hover:bg-card">
+            <button onClick={() => setNovy({ faze: "hledani", kupuje: "firma" })} className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground hover:bg-card">
               <Plus className="mr-1 inline size-4" /> Byt, který kupuje firma
             </button>
           </Sloupec>
@@ -240,8 +239,7 @@ export default function Obchody() {
       <p className="text-xs text-muted-foreground">Tip: na mobilu podrž prst na bytu a táhni na klienta. Nebo klikni na zelený návrh „→ jméno za cenu“ přímo na kartě.</p>
 
       <ProdejDialog byt={prodej?.byt ?? null} open={!!prodej} onOpenChange={(o) => !o && setProdej(null)} kupujiciId={prodej?.kupujici} />
-      <FormDialog open={!!novy} onOpenChange={(o) => !o && setNovy(null)} title="Nový byt" wide fields={bytFields(db)} initial={novy ?? {}}
-        onSubmit={async (v) => { const r = await vlozit("byty", { ...ocistit<Byt>(v), faze_od: dnes() }); if (r) toast.success("Byt založen", { action: { label: "Otevřít", onClick: () => nav(`/byty/${r.id}`) } }); return !!r; }} />
+      <NovyBytDialog open={!!novy} onOpenChange={(o) => !o && setNovy(null)} preset={novy ?? {}} onHotovo={(id) => toast("Byt je na tabuli", { action: { label: "Otevřít", onClick: () => nav(`/byty/${id}`) } })} />
     </div>
   );
 }
