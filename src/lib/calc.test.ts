@@ -165,3 +165,12 @@ describe("zisk firmy", () => {
     expect(r.firmaZisk).toBe(200_000);
   });
 });
+
+describe("domluvený kupec", () => {
+  it("byt se štítkem „kupec: Sedláček“ se nenabízí jiným klientům", async () => {
+    const { nabizetKlientovi } = await import("./calc");
+    const b = byt("B", { stitky: ["kupec: Sedláček"] });
+    expect(nabizetKlientovi(b, { prijmeni: "Balouš" })).toBe(false);
+    expect(nabizetKlientovi(b, { prijmeni: "Sedláček" })).toBe(true);
+  });
+});

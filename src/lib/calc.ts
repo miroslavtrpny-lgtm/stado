@@ -39,6 +39,16 @@ export function nazevBytu(b: Pick<Byt, "nazev" | "adresa" | "mesto">): string {
 
 export const jeAktivni = (b: Byt) => b.faze !== "prodano";
 
+/** Domluvený kupec ze štítku „kupec: Jméno“ (byt se pak nenabízí ostatním). */
+export function domluvenyKupec(b: Pick<Byt, "stitky">): string | null {
+  const t = (b.stitky ?? []).find((x) => x.toLowerCase().startsWith("kupec"));
+  return t ? t.replace(/^kupec:?\s*/i, "").trim() || "domluven" : null;
+}
+export const nabizetKlientovi = (b: Byt, k: Pick<Klient, "prijmeni">) => {
+  const kupec = domluvenyKupec(b);
+  return !kupec || kupec.toLowerCase().includes(k.prijmeni.toLowerCase());
+};
+
 // ---------- Byt ----------
 
 export function bytNaklady(b: Byt, db: Pick<DB, "naklady">) {
@@ -451,7 +461,7 @@ export function doporuceni(db: DB, ke_dni = dnes()): Doporuceni[] {
     const s = klientStav(k, db);
     if (s.vyse <= 0 || s.zbyva < 500_000) continue;
     const tipy = db.byty
-      .filter((b) => jeAktivni(b) && b.klient_id !== k.id && ["koupeno", "rekonstrukce", "prodej"].includes(b.faze))
+      .filter((b) => jeAktivni(b) && b.klient_id !== k.id && ["koupeno", "rekonstrukce", "prodej"].includes(b.faze) && nabizetKlientovi(b, k))
       .map((b) => ({ b, cena: b.predpokladana_cena ?? bytNaklady(b, db).celkem }))
       .filter((x) => x.cena > 0 && x.cena <= s.zbyva)
       .sort((a, b) => b.cena - a.cena)

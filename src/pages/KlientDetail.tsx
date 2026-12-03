@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Banknote, Hourglass, Landmark, Lightbulb, Pencil, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { bytNaklady, dnes, jeAktivni, jmenoKlienta, klientskyFlip, klientStav, nazevBytu } from "@/lib/calc";
+import { bytNaklady, dnes, jeAktivni, nabizetKlientovi, jmenoKlienta, klientskyFlip, klientStav, nazevBytu } from "@/lib/calc";
 import { BYT_FAZE, KLIENT_FAZE, UVER_STAV, type Byt, type Klient, type Uver } from "@/lib/types";
 import { datum, kc } from "@/lib/format";
 import { FazeBadge, PageHeader, Panel, Potvrdit, Prazdne, Progress, Radek, Stat, Stitky } from "@/components/common";
@@ -29,7 +29,7 @@ export default function KlientDetail() {
 
   // Doporučení: byty jiných klientů / investorů, které by mohl koupit ze zbytku úvěru
   const tipy = db.byty
-    .filter((b) => jeAktivni(b) && b.klient_id !== k.id && ["rekonstrukce", "prodej", "koupeno"].includes(b.faze))
+    .filter((b) => jeAktivni(b) && b.klient_id !== k.id && ["rekonstrukce", "prodej", "koupeno"].includes(b.faze) && nabizetKlientovi(b, k))
     .map((b) => ({ b, cena: b.predpokladana_cena ?? bytNaklady(b, db).celkem }))
     .filter((x) => x.cena > 0 && x.cena <= s.zbyva)
     .sort((a, b) => b.cena - a.cena)
