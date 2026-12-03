@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { jmenoKlienta, klientStav } from "@/lib/calc";
 import { KLIENT_FAZE, type Klient } from "@/lib/types";
-import { kc } from "@/lib/format";
+import { kc, sklon } from "@/lib/format";
 import { FazeBadge, PageHeader, Prazdne, Progress, Stitky } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/FormDialog";
@@ -31,7 +31,7 @@ export default function Klienti() {
                   <div className="font-medium">{jmenoKlienta(k)}</div>
                   <FazeBadge {...f} />
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">{[k.banka, k.mesto, `${s.byty.length} bytů`].filter(Boolean).join(" · ")}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{[k.banka, k.mesto, sklon(s.byty.length, "byt", "byty", "bytů")].filter(Boolean).join(" · ")}</div>
                 <div className="num mt-3 flex justify-between text-xs"><span>Využito {kc(s.vyuzito)}</span><span className="text-muted-foreground">z {kc(s.vyse)}</span></div>
                 <div className="mt-1.5"><Progress value={s.vyuzito} max={s.vyse} /></div>
                 <div className="num mt-2 text-sm">Zbývá <span className="font-semibold text-good">{kc(s.zbyva)}</span></div>

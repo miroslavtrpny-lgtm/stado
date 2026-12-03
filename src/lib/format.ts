@@ -31,3 +31,9 @@ export function parseCislo(s: string): number | null {
   const n = Number(t);
   return Number.isFinite(n) ? n : null;
 }
+
+/** Česká čísla: 1 byt, 2 byty, 5 bytů */
+export function sklon(n: number, jeden: string, dva: string, pet: string): string {
+  const a = Math.abs(n);
+  return `${n} ${a === 1 ? jeden : a >= 2 && a <= 4 ? dva : pet}`;
+}

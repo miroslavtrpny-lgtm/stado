@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import { useStore } from "@/lib/store";
 import { doporuceni, jmenoInvestora, prehled, ziskPoMesicich, type Doporuceni } from "@/lib/calc";
 import { BYT_FAZE } from "@/lib/types";
-import { datum, kc, kcKratce, pct } from "@/lib/format";
+import { datum, kc, kcKratce, pct, sklon } from "@/lib/format";
 import { PageHeader, Panel, Prazdne, Stat } from "@/components/common";
 import { cn } from "@/lib/utils";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
@@ -62,7 +62,7 @@ export default function Prehled() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Přehled" sub={`${p.pocetInvestoru} aktivních investorů · ${p.aktivniByty} rozjetých bytů · ${p.prodaneByty} prodaných`} />
+      <PageHeader title="Přehled" sub={`${sklon(p.pocetInvestoru, "aktivní investor", "aktivní investoři", "aktivních investorů")} · ${sklon(p.aktivniByty, "rozjetý byt", "rozjeté byty", "rozjetých bytů")} · ${sklon(p.prodaneByty, "prodaný", "prodané", "prodaných")}`} />
 
       {/* ===== CO DĚLAT TEĎ ===== */}
       <section className="min-w-0">
