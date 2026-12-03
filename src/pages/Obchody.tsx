@@ -12,6 +12,7 @@ import { PageHeader, Stat } from "@/components/common";
 import { ProdejDialog } from "@/components/ProdejDialog";
 import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
 import { KrokZpet } from "@/components/KrokZpet";
+import { ObchodyDetail, type DetailTyp } from "@/components/ObchodyDetail";
 import { NovyBytDialog, type NovyBytPreset } from "@/components/NovyBytDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,7 @@ export default function Obchody() {
   const nav = useNavigate();
   const [prodej, setProdej] = useState<{ byt: Byt; kupujici?: string } | null>(null);
   const [tazeny, setTazeny] = useState<Byt | null>(null);
+  const [detail, setDetail] = useState<DetailTyp | null>(null);
   const [nakup, setNakup] = useState("800 000");
   const [marze, setMarze] = useState(CIL_MARZE.stred);
   const [novy, setNovy] = useState<NovyBytPreset | null>(null);
@@ -116,10 +118,10 @@ export default function Obchody() {
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon={Banknote} barva="#db2777" zvyraznit label="Zisk firmy" value={kcKratce(kf.zisk)} sub={`+ čeká ${kcKratce(kf.ocekavano)}`} />
-        <Stat icon={Wallet} barva="#d97706" label="K vyplacení klientům" value={kcKratce(kf.kVyplaceni)} sub={kf.vyplaceno ? `vyplaceno ${kcKratce(kf.vyplaceno)}` : "jejich podíly ze zisku"} />
-        <Stat icon={Landmark} barva="var(--good)" zvyraznit label="Volné úvěry klientů" value={kcKratce(volneUvery)} sub="jen schválené" />
-        <Stat icon={Building2} barva="#2563eb" label="Byty firmy v běhu" value={kcKratce(kf.vBytech)} sub={`${firemni.length} rozjetých`} />
+        <Stat onClick={() => setDetail("zisk")} icon={Banknote} barva="#db2777" zvyraznit label="Zisk firmy" value={kcKratce(kf.zisk)} sub={`+ čeká ${kcKratce(kf.ocekavano)}`} />
+        <Stat onClick={() => setDetail("vyplaty")} icon={Wallet} barva="#d97706" label="K vyplacení klientům" value={kcKratce(kf.kVyplaceni)} sub={kf.vyplaceno ? `vyplaceno ${kcKratce(kf.vyplaceno)}` : "jejich podíly ze zisku"} />
+        <Stat onClick={() => setDetail("uvery")} icon={Landmark} barva="var(--good)" zvyraznit label="Volné úvěry klientů" value={kcKratce(volneUvery)} sub="jen schválené" />
+        <Stat onClick={() => setDetail("byty")} icon={Building2} barva="#2563eb" label="Byty firmy v běhu" value={kcKratce(kf.vBytech)} sub={`${firemni.length} rozjetých`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
@@ -238,6 +240,7 @@ export default function Obchody() {
 
       <p className="text-xs text-muted-foreground">Tip: na mobilu podrž prst na bytu a táhni na klienta. Nebo klikni na zelený návrh „→ jméno za cenu“ přímo na kartě.</p>
 
+      <ObchodyDetail typ={detail} onClose={() => setDetail(null)} />
       <ProdejDialog byt={prodej?.byt ?? null} open={!!prodej} onOpenChange={(o) => !o && setProdej(null)} kupujiciId={prodej?.kupujici} />
       <NovyBytDialog open={!!novy} onOpenChange={(o) => !o && setNovy(null)} preset={novy ?? {}} onHotovo={(id) => toast("Byt je na tabuli", { action: { label: "Otevřít", onClick: () => nav(`/byty/${id}`) } })} />
     </div>

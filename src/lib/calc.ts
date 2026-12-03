@@ -588,7 +588,7 @@ export function navrhProdeje(db: DB, b: Byt, marze = CIL_MARZE.stred) {
     omezenoOdhadem: o.platny != null && cilova > o.platny,
     bezRezervy: o.rezerva != null && o.rezerva <= 0,
     // když reko ještě neběží, ale po ní je odhad vyšší
-    poReko: !o.rekoBezi && o.poReko != null && o.platny != null && o.poReko > o.platny ? Math.min(cilova, Math.floor(o.poReko / 10_000) * 10_000) : null,
+    poReko: !o.rekoBezi && o.poReko != null && o.platny != null && o.poReko > o.platny && o.poReko > zaklad ? Math.min(cilova, Math.floor(o.poReko / 10_000) * 10_000) : null,
     odhad: o,
     kandidati,
   };
@@ -637,7 +637,7 @@ export function doporuceneTahy(db: DB): Tah[] {
   for (const { b, n } of byty) {
     const vlastnik = b.klient_id ? db.klienti.find((k) => k.id === b.klient_id) : null;
     if (n.bezRezervy) {
-      out.push({ uroven: "tip", bytId: b.id, text: `${nazevBytu(b)}: rezerva pod odhadem je vyčerpaná (odhad ${kcT(n.odhad.platny ?? 0)}, byt stál ${kcT(n.zaklad)}).${n.odhad.poReko && !n.odhad.rekoBezi ? ` Po rekonstrukci odhad ${kcT(n.odhad.poReko)} – udělat reko.` : " Další flip až po novém odhadu, nebo prodej na trhu."}` });
+      out.push({ uroven: "tip", bytId: b.id, text: `${nazevBytu(b)}: rezerva pod odhadem je vyčerpaná (odhad ${kcT(n.odhad.platny ?? 0)}, byt stál ${kcT(n.zaklad)}).${n.odhad.poReko && !n.odhad.rekoBezi && n.odhad.poReko > n.zaklad + 50_000 ? ` Po rekonstrukci odhad ${kcT(n.odhad.poReko)} – udělat reko.` : " Další flip až po novém odhadu (Valo), nebo prodej na trhu."}` });
       continue;
     }
     const k1 = n.kandidati.find((k) => !pouzito.has(k.klient.id));

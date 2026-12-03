@@ -28,14 +28,14 @@ export function AlokaceDialog({ open, onOpenChange, bytId, investorId, upravit }
         const s = inv ? investorStav(inv, db) : null;
         const volne = s ? s.volne + (upravit && upravit.investor_id === inv?.id ? upravit.castka : 0) : null;
         return [
-          ...(bytId ? [] : [{ key: "byt_id", label: "Byt", type: "select" as const, full: true, options: byty.map((b) => ({ value: b.id, label: nazevBytu(b) })) }]),
-          ...(investorId ? [] : [{ key: "investor_id", label: "Investor", type: "select" as const, full: true, options: investori.map((i) => {
+          ...(bytId ? [] : [{ key: "byt_id", label: "Byt", type: "select" as const, full: true, dropdown: true, options: byty.map((b) => ({ value: b.id, label: nazevBytu(b) })) }]),
+          ...(investorId ? [] : [{ key: "investor_id", label: "Investor", type: "select" as const, full: true, dropdown: true, options: investori.map((i) => {
             const st = investorStav(i, db);
             return { value: i.id, label: `${jmenoInvestora(i)} – volné ${kc(st.volne)} (${UCEL_NAZEV[i.ucel].toLowerCase()})` };
           }) }]),
-          { key: "ucel", label: "Na co", type: "select", options: [{ value: "byt", label: "Na koupi bytu" }, { value: "reko", label: "Na rekonstrukci" }] },
+          { key: "ucel", label: "Na co", type: "select", karty: true, options: [{ value: "byt", label: "Koupě bytu", popis: "kupní cena + poplatky" }, { value: "reko", label: "Rekonstrukce", popis: "náklady na reko" }] },
           { key: "datum", label: "Datum", type: "date" },
-          { key: "castka", label: "Částka", type: "money", required: true, full: true,
+          { key: "castka", label: "Částka", type: "money", required: true, full: true, velke: true,
             help: inv ? `${jmenoInvestora(inv)} má volné ${kc(volne)}.${!muzeNaUcel(inv, v.ucel as Alokace["ucel"]) ? ` ⚠ Jeho peníze jsou „${UCEL_NAZEV[inv.ucel].toLowerCase()}“.` : ""}` : undefined },
         ];
       }}

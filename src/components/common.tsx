@@ -17,7 +17,7 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: Reac
   );
 }
 
-export function Stat({ label, value, sub, tone, icon: Icon, barva, zvyraznit }: {
+export function Stat({ label, value, sub, tone, icon: Icon, barva, zvyraznit, onClick }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
@@ -25,10 +25,12 @@ export function Stat({ label, value, sub, tone, icon: Icon, barva, zvyraznit }: 
   icon?: LucideIcon;
   barva?: string; // barva ikonky / akcentu
   zvyraznit?: boolean; // podbarvená karta pro nejdůležitější čísla
+  onClick?: () => void; // klikací karta → detail
 }) {
   const akcent = barva ?? (tone === "good" ? "var(--good)" : tone === "warn" ? "var(--warn)" : tone === "bad" ? "var(--bad)" : undefined);
+  const Tag = onClick ? "button" : "div";
   return (
-    <div className={cn("relative min-w-0 overflow-hidden rounded-xl border bg-card p-3.5 sm:p-4")}
+    <Tag type={onClick ? "button" : undefined} onClick={onClick} className={cn("group relative min-w-0 overflow-hidden rounded-xl border bg-card p-3.5 text-left sm:p-4", onClick && "cursor-pointer transition hover:-translate-y-0.5 hover:shadow-md")}
       style={zvyraznit && akcent ? { background: `color-mix(in oklab, ${akcent} 10%, var(--card))`, borderColor: `color-mix(in oklab, ${akcent} 35%, var(--border))` } : undefined}>
       <div className="flex items-center gap-2">
         {Icon && (
@@ -40,7 +42,8 @@ export function Stat({ label, value, sub, tone, icon: Icon, barva, zvyraznit }: 
       </div>
       <div className={cn("num mt-2 truncate text-lg font-bold sm:text-xl", tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</div>
       {sub && <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{sub}</div>}
-    </div>
+      {onClick && <span className="absolute right-3 top-3 text-xs font-semibold text-muted-foreground opacity-70 group-hover:opacity-100">Detail ›</span>}
+    </Tag>
   );
 }
 

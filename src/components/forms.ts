@@ -15,54 +15,62 @@ export const novyInvestor = (): Partial<Investor> => ({
 
 export function investorFields(db: DB) {
   return (v: Record<string, unknown>): Field[] => [
-    { key: "s1", type: "section", label: "Osoba" },
-    { key: "typ", label: "Typ", type: "select", options: [{ value: "fo", label: "Fyzická osoba" }, { value: "po", label: "Firma (právnická osoba)" }] },
-    { key: "titul", label: "Titul", type: "text" },
+    { key: "s1", type: "section", label: "Kdo to je" },
+    { key: "typ", label: "Typ", type: "select", karty: true, options: [
+      { value: "fo", label: "Fyzická osoba", popis: "člověk – jméno, rodné číslo" },
+      { value: "po", label: "Firma", popis: "s.r.o., a.s. – IČO, jednatel" },
+    ] },
     ...(v.typ === "po"
       ? ([
-          { key: "nazev_firmy", label: "Název firmy", type: "text", required: true },
-          { key: "ico", label: "IČO", type: "text" },
-          { key: "dic", label: "DIČ", type: "text" },
+          { key: "nazev_firmy", label: "Název firmy", type: "text", required: true, full: true },
+          { key: "ico", label: "IČO", type: "text", tretina: true },
+          { key: "dic", label: "DIČ", type: "text", tretina: true },
+          { key: "titul", label: "Titul", type: "text", tretina: true },
           { key: "jmeno", label: "Jméno jednatele", type: "text" },
           { key: "prijmeni", label: "Příjmení jednatele", type: "text" },
         ] as Field[])
       : ([
           { key: "jmeno", label: "Jméno", type: "text", required: true },
           { key: "prijmeni", label: "Příjmení", type: "text", required: true },
+          { key: "titul", label: "Titul", type: "text", tretina: true },
+          { key: "datum_narozeni", label: "Datum narození", type: "date", tretina: true },
+          { key: "cislo_op", label: "Číslo OP", type: "text", tretina: true },
           { key: "rodne_cislo", label: "Rodné číslo", type: "text", placeholder: "000000/0000" },
-          { key: "datum_narozeni", label: "Datum narození", type: "date" },
-          { key: "cislo_op", label: "Číslo OP", type: "text" },
         ] as Field[])),
-    { key: "s2", type: "section", label: "Kontakt a adresa" },
-    { key: "telefon", label: "Telefon", type: "tel" },
+    { key: "s2", type: "section", label: "Kontakt" },
+    { key: "telefon", label: "Telefon", type: "tel", placeholder: "+420…" },
     { key: "email", label: "E-mail", type: "email" },
     { key: "ulice", label: "Ulice a č. p.", type: "text", full: true },
     { key: "mesto", label: "Město", type: "text" },
     { key: "psc", label: "PSČ", type: "text" },
-    { key: "cislo_uctu", label: "Číslo účtu (pro výplaty)", type: "text", full: true },
-    { key: "s3", type: "section", label: "Smlouva o zápůjčce" },
+    { key: "cislo_uctu", label: "Číslo účtu pro výplaty", type: "text", full: true, placeholder: "123456789/0800" },
+    { key: "s3", type: "section", label: "Smlouva" },
     { key: "cislo_smlouvy", label: "Číslo smlouvy", type: "text" },
-    { key: "datum_smlouvy", label: "Datum smlouvy", type: "date", help: "Od něj se počítá investiční období." },
-    { key: "ocekavany_vynos", label: "Předpokládaný výnos", type: "number", suffix: "% p.a." },
-    { key: "delka_mesice", label: "Délka období", type: "number", suffix: "měs." },
-    { key: "ucel", label: "Na co smí jít peníze", type: "select", options: Object.entries(UCEL_NAZEV).map(([value, label]) => ({ value, label })), full: true },
-    { key: "s4", type: "section", label: "Evidence" },
-    { key: "faze", label: "Fáze", type: "select", options: INVESTOR_FAZE.map((f) => ({ value: f.id, label: f.nazev })) },
-    { key: "je_firma", label: "Vlastní kapitál firmy", type: "switch" },
+    { key: "datum_smlouvy", label: "Datum smlouvy", type: "date", help: "Od něj běží investiční období." },
+    { key: "ocekavany_vynos", label: "Předpokládaný výnos", type: "number", suffix: "% p.a.", placeholder: "20" },
+    { key: "delka_mesice", label: "Délka období", type: "number", suffix: "měs.", placeholder: "24" },
+    { key: "ucel", label: "Na co smí jít jeho peníze", type: "select", karty: true, options: [
+      { value: "oboje", label: "Byt i reko", popis: "kamkoli" },
+      { value: "byt", label: "Jen na byt", popis: "koupě bytů" },
+      { value: "reko", label: "Jen na reko", popis: "rekonstrukce" },
+    ] },
+    { key: "s4", type: "section", label: "Stav a poznámky" },
+    { key: "faze", label: "Fáze", type: "select", options: INVESTOR_FAZE.map((f) => ({ value: f.id, label: f.nazev, barva: f.barva })) },
+    { key: "je_firma", label: "Je to vlastní kapitál firmy", type: "switch", full: true },
     { key: "stitky", label: "Štítky", type: "tags", navrhy: vsechnyStitky(db.investori) },
     { key: "poznamky", label: "Poznámky", type: "textarea" },
   ];
 }
 
 export const pohybFields: Field[] = [
-  { key: "typ", label: "Typ", type: "select", options: [
-    { value: "vklad", label: "Vklad do poolu" },
-    { value: "vyplata", label: "Výplata dividend / zisku" },
-    { value: "vyber", label: "Výběr kapitálu" },
+  { key: "typ", label: "Co se stalo", type: "select", karty: true, options: [
+    { value: "vklad", label: "Vklad", popis: "poslal peníze do poolu", barva: "#16a34a" },
+    { value: "vyplata", label: "Výplata zisku", popis: "vyplatili jsme mu zisk", barva: "#db2777" },
+    { value: "vyber", label: "Výběr kapitálu", popis: "vybral si vložené peníze", barva: "#d97706" },
   ] },
+  { key: "castka", label: "Částka", type: "money", required: true, velke: true, full: true },
   { key: "datum", label: "Datum", type: "date" },
-  { key: "castka", label: "Částka", type: "money", required: true, full: true },
-  { key: "poznamka", label: "Poznámka", type: "text", full: true },
+  { key: "poznamka", label: "Poznámka", type: "text", placeholder: "nepovinné" },
 ];
 
 export const novyByt = (p: Partial<Byt> = {}): Partial<Byt> => ({
@@ -71,28 +79,33 @@ export const novyByt = (p: Partial<Byt> = {}): Partial<Byt> => ({
 
 export function bytFields(db: DB) {
   return (v: Record<string, unknown>): Field[] => [
-    { key: "nazev", label: "Pracovní název (nepovinné)", type: "text", full: true, placeholder: "např. Teplice – hledáme 2+1" },
-    { key: "adresa", label: "Adresa", type: "text" },
+    { key: "s1", type: "section", label: "Byt" },
+    { key: "nazev", label: "Název", type: "text", full: true, placeholder: "např. Krupka 3" },
+    { key: "adresa", label: "Adresa", type: "text", full: true },
     { key: "mesto", label: "Město", type: "text" },
     { key: "dispozice", label: "Dispozice", type: "text", placeholder: "2+1" },
-    { key: "faze", label: "Fáze", type: "select", options: BYT_FAZE.map((f) => ({ value: f.id, label: f.nazev })) },
-    { key: "financovani", label: "Financování", type: "select", options: [{ value: "investori", label: "Kapitál investorů (pool)" }, { value: "klient", label: "Úvěrový klient" }] },
+    { key: "faze", label: "Fáze", type: "select", options: BYT_FAZE.map((f) => ({ value: f.id, label: f.nazev, barva: f.barva })) },
+    { key: "s2", type: "section", label: "Kdo ho vlastní" },
+    { key: "financovani", label: "Majitel", type: "select", karty: true, options: [
+      { value: "investori", label: "Firma", popis: "z peněz firmy / investorů" },
+      { value: "klient", label: "Úvěrový klient", popis: "na svou hypotéku" },
+    ] },
     ...(v.financovani === "klient"
       ? ([
-          { key: "klient_id", label: "Klient", type: "select", options: db.klienti.map((k) => ({ value: k.id, label: `${k.jmeno} ${k.prijmeni}` })) },
-          { key: "kupce_nasla_firma", label: "Kupce najdeme my (35 % místo 25 %)", type: "switch", full: true, help: "Platí, jen když při prodeji nezadáš vlastní rozdělení." },
-          { key: "vyplata_klientovi", label: "Ze zisku vyplatit klientovi", type: "money", help: "Prázdné = pravidlo 25/35 %. Vyplněné = firma bere zbytek." },
+          { key: "klient_id", label: "Který klient", type: "select", dropdown: true, full: true, options: db.klienti.map((k) => ({ value: k.id, label: `${k.jmeno} ${k.prijmeni}` })) },
+          { key: "vyplata_klientovi", label: "Při prodeji vyplatit klientovi", type: "money", help: "Prázdné = pravidlo 25/35 %. Vyplněné = zbytek zisku je firmy." },
+          { key: "kupce_nasla_firma", label: "Kupce najdeme my (35 %)", type: "switch", help: "Jen pro pravidlo 25/35 %." },
         ] as Field[])
       : []),
-    { key: "s1", type: "section", label: "Čísla" },
-    { key: "kupni_cena", label: "Kupní cena", type: "money" },
-    { key: "ostatni_naklady", label: "Ostatní náklady", type: "money", help: "Daň, provize, notář, poplatky" },
+    { key: "s3", type: "section", label: "Peníze" },
+    { key: "kupni_cena", label: "Kupní cena", type: "money", velke: true },
+    { key: "ostatni_naklady", label: "Poplatky", type: "money", help: "daň, provize, notář" },
     { key: "rozpocet_reko", label: "Rozpočet rekonstrukce", type: "money" },
-    { key: "predpokladana_cena", label: "Předpokládaná prodejní cena", type: "money" },
-    { key: "prodejni_cena", label: "Skutečná prodejní cena", type: "money" },
-    { key: "odhad", label: "Odhad teď (Valo)", type: "money", help: "V současném stavu" },
-    { key: "odhad_po_reko", label: "Odhad po rekonstrukci", type: "money", help: "Platí, jakmile reko běží / má náklady" },
-    { key: "s2", type: "section", label: "Data" },
+    { key: "predpokladana_cena", label: "Plánovaná prodejní cena", type: "money" },
+    { key: "odhad", label: "Odhad teď (Valo)", type: "money" },
+    { key: "odhad_po_reko", label: "Odhad po rekonstrukci", type: "money" },
+    { key: "prodejni_cena", label: "Skutečná prodejní cena", type: "money", help: "až po prodeji" },
+    { key: "s4", type: "section", label: "Data a poznámky" },
     { key: "datum_koupe", label: "Datum koupě", type: "date" },
     { key: "datum_prodeje", label: "Datum prodeje", type: "date" },
     { key: "stitky", label: "Štítky", type: "tags", navrhy: vsechnyStitky(db.byty) },
@@ -101,26 +114,29 @@ export function bytFields(db: DB) {
 }
 
 export const nakladFields: Field[] = [
-  { key: "popis", label: "Položka", type: "text", required: true, full: true, placeholder: "Koupelna, elektro, podlahy…" },
-  { key: "castka", label: "Částka", type: "money", required: true },
+  { key: "popis", label: "Co se dělalo", type: "text", required: true, full: true, placeholder: "Koupelna, elektro, podlahy…" },
+  { key: "castka", label: "Částka", type: "money", required: true, velke: true },
   { key: "datum", label: "Datum", type: "date" },
-  { key: "dodavatel", label: "Dodavatel", type: "text", full: true },
+  { key: "dodavatel", label: "Dodavatel", type: "text", full: true, placeholder: "nepovinné" },
 ];
 
 export const novyKlient = (): Partial<Klient> => ({ jmeno: "", prijmeni: "", faze: "novy", stitky: [] });
 
 export function klientFields(db: DB): Field[] {
   return [
+    { key: "s1", type: "section", label: "Kdo to je" },
     { key: "jmeno", label: "Jméno", type: "text", required: true },
     { key: "prijmeni", label: "Příjmení", type: "text", required: true },
-    { key: "rodne_cislo", label: "Rodné číslo", type: "text" },
     { key: "datum_narozeni", label: "Datum narození", type: "date" },
-    { key: "telefon", label: "Telefon", type: "tel" },
+    { key: "rodne_cislo", label: "Rodné číslo", type: "text", placeholder: "000000/0000" },
+    { key: "s2", type: "section", label: "Kontakt" },
+    { key: "telefon", label: "Telefon", type: "tel", placeholder: "+420…" },
     { key: "email", label: "E-mail", type: "email" },
     { key: "ulice", label: "Ulice a č. p.", type: "text", full: true },
     { key: "mesto", label: "Město", type: "text" },
     { key: "psc", label: "PSČ", type: "text" },
-    { key: "faze", label: "Fáze", type: "select", options: KLIENT_FAZE.map((f) => ({ value: f.id, label: f.nazev })), full: true, help: "Úvěry (i víc) přidáš v detailu klienta." },
+    { key: "s3", type: "section", label: "Stav" },
+    { key: "faze", label: "Fáze", type: "select", options: KLIENT_FAZE.map((f) => ({ value: f.id, label: f.nazev, barva: f.barva })), help: "Úvěry (i víc) přidáš v detailu klienta." },
     { key: "stitky", label: "Štítky", type: "tags", navrhy: vsechnyStitky(db.klienti) },
     { key: "poznamky", label: "Poznámky", type: "textarea" },
   ];
@@ -134,9 +150,9 @@ export function ocistit<T>(v: Record<string, unknown>): Partial<T> {
 }
 
 export const uverFields: Field[] = [
-  { key: "banka", label: "Banka", type: "text", placeholder: "Česká spořitelna, ČSOB, Hypoteční…" },
-  { key: "castka", label: "Výše úvěru", type: "money", required: true },
-  { key: "stav", label: "Stav", type: "select", options: UVER_STAV.map((u) => ({ value: u.id, label: u.nazev })) },
+  { key: "stav", label: "Stav úvěru", type: "select", karty: true, options: UVER_STAV.map((u) => ({ value: u.id, label: u.nazev, barva: u.barva, popis: u.id === "ceka" ? "podáno, čekáme na banku" : u.id === "schvalen" ? "dá se použít na byt" : "banka zamítla" })) },
+  { key: "castka", label: "Výše úvěru", type: "money", required: true, velke: true },
+  { key: "banka", label: "Banka", type: "text", placeholder: "ČS, ČSOB, Hypoteční…" },
   { key: "datum", label: "Datum (podání / schválení)", type: "date" },
-  { key: "poznamka", label: "Poznámka", type: "text", full: true },
+  { key: "poznamka", label: "Poznámka", type: "text", placeholder: "nepovinné" },
 ];
