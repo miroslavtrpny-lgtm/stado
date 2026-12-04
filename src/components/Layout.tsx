@@ -1,25 +1,10 @@
-import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Building2, KanbanSquare, LayoutDashboard, LogOut, RotateCcw, Users, Landmark, Trophy, ArrowLeftRight, ListChecks, Handshake, Menu } from "lucide-react";
+import { LogOut, RotateCcw } from "lucide-react";
 import { TipNaPlochu } from "@/components/TipNaPlochu";
 import { cn } from "@/lib/utils";
 import { DEMO, odhlasit, resetDemo } from "@/lib/db";
 import { useStore } from "@/lib/store";
-
-// vice = na mobilu schované pod „Více“ (dole je místo jen na 6 položek)
-const NAV = [
-  { to: "/", label: "Přehled", icon: LayoutDashboard, end: true },
-  { to: "/obchody", label: "Obchody", icon: ArrowLeftRight },
-  { to: "/nastenka", label: "Nástěnka", icon: KanbanSquare, vice: true },
-  { to: "/investori", label: "Investoři", icon: Users },
-  { to: "/byty", label: "Byty", icon: Building2, vice: true },
-  { to: "/klienti", label: "Úvěroví klienti", short: "Klienti", icon: Landmark },
-  { to: "/partneri", label: "Partneři", icon: Handshake, vice: true },
-  { to: "/ukoly", label: "Úkoly", icon: ListChecks },
-  { to: "/dostihy", label: "Dostihy", icon: Trophy },
-];
-const DOLE = NAV.filter((n) => !n.vice);
-const VICE = NAV.filter((n) => n.vice);
+import { MENU, aktivniSkupina, prepinacPro } from "@/lib/menu";
 
 export function Logo() {
   return (
@@ -35,9 +20,8 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
   const nav = useNavigate();
   const { obnovit, chybaNacteni } = useStore();
   const { pathname } = useLocation();
-  const [vice, setVice] = useState(false);
-  useEffect(() => setVice(false), [pathname]);
-  const viceAktivni = VICE.some((n) => pathname.startsWith(n.to));
+  const aktivni = aktivniSkupina(pathname);
+  const prepinac = prepinacPro(pathname);
   const logout = async () => {
     await odhlasit();
     onLogout();
@@ -55,10 +39,10 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
           </div>
         </div>
         <nav className="flex flex-1 flex-col gap-0.5">
-          {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn("flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground", isActive && "bg-accent text-accent-foreground")}>
-              <n.icon className="size-4" />
-              {n.label}
+          {MENU.map((g) => (
+            <NavLink key={g.label} to={g.karty[0].to} className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground", aktivni === g && "bg-accent text-accent-foreground")}>
+              <g.icon className="size-4" />
+              {g.label}
             </NavLink>
           ))}
         </nav>
@@ -93,32 +77,26 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
         )}
         <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 md:px-8 md:pb-10 md:pt-8">
           <TipNaPlochu />
+          {prepinac && (
+            <nav className="mb-5 grid max-w-md gap-1 rounded-xl border bg-card p-1" style={{ gridTemplateColumns: `repeat(${prepinac.karty.length}, minmax(0, 1fr))` }}>
+              {prepinac.karty.map((k) => (
+                <NavLink key={k.to} to={k.to} className={({ isActive }) => cn("rounded-lg py-2 text-center text-sm font-medium text-muted-foreground transition hover:text-foreground", isActive && "bg-primary text-primary-foreground hover:text-primary-foreground")}>
+                  {k.label}
+                </NavLink>
+              ))}
+            </nav>
+          )}
           <Outlet />
         </main>
       </div>
 
-      {vice && <button className="fixed inset-0 z-30 bg-black/20 md:hidden" aria-label="Zavřít menu" onClick={() => setVice(false)} />}
-      {vice && (
-        <div className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-40 grid grid-cols-3 gap-1 rounded-2xl border bg-card p-2 shadow-lg md:hidden">
-          {VICE.map((n) => (
-            <NavLink key={n.to} to={n.to} onClick={() => setVice(false)} className={({ isActive }) => cn("flex flex-col items-center gap-1 rounded-xl py-3 text-xs font-medium text-muted-foreground hover:bg-muted", isActive && "bg-accent text-accent-foreground")}>
-              <n.icon className="size-5" />
-              {n.label}
-            </NavLink>
-          ))}
-        </div>
-      )}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        {DOLE.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => cn("flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground", isActive && "text-primary")}>
-            <n.icon className="size-5" />
-            <span className="max-w-full truncate px-0.5">{n.short ?? n.label}</span>
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {MENU.map((g) => (
+          <NavLink key={g.label} to={g.karty[0].to} className={cn("flex min-w-0 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground", aktivni === g && "text-primary")}>
+            <g.icon className="size-5" />
+            <span className="max-w-full truncate px-0.5">{g.label}</span>
           </NavLink>
         ))}
-        <button onClick={() => setVice((x) => !x)} aria-expanded={vice} className={cn("flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground", (vice || viceAktivni) && "text-primary")}>
-          <Menu className="size-5" />
-          Více
-        </button>
       </nav>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { X, type LucideIcon } from "lucide-react";
+import { ChevronRight, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { barvaStitku } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -38,11 +38,11 @@ export function Stat({ label, value, sub, tone, icon: Icon, barva, zvyraznit, on
             <Icon className="size-4" />
           </span>
         )}
-        <div className="min-w-0 text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">{label}</div>
+        <div className="min-w-0 flex-1 text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground">{label}</div>
+        {onClick && <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100" />}
       </div>
       <div className={cn("num mt-2 truncate text-lg font-bold sm:text-xl", tone === "good" && "text-good", tone === "warn" && "text-warn", tone === "bad" && "text-bad")}>{value}</div>
       {sub && <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{sub}</div>}
-      {onClick && <span className="absolute right-3 top-3 text-xs font-semibold text-muted-foreground opacity-70 group-hover:opacity-100">Detail ›</span>}
     </Tag>
   );
 }
