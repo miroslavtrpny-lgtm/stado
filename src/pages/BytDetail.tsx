@@ -134,42 +134,48 @@ export default function BytDetail() {
               {fin.celkem - n.celkem > 1000 && <p className="text-xs text-muted-foreground">Vloženo o {kc(fin.celkem - n.celkem)} víc než náklady – rezerva projektu.</p>}
             </div>
             {fin.alokace.length === 0 && rozdeleni.firmaVlozila <= 0 ? <Prazdne>Zatím žádní investoři. Klikni na „Navrhnout“ – poskládám to z volných peněz.</Prazdne> : (
-              <div className="-mx-4 overflow-x-auto">
-                <table className="w-full min-w-[480px] text-sm">
-                  <thead className="text-left text-xs text-muted-foreground">
-                    <tr><th className="px-4 py-1.5 font-medium">Investor</th><th className="px-2 font-medium">Na co</th><th className="px-2 text-right font-medium">Částka</th><th className="px-2 text-right font-medium">Podíl</th><th className="px-4 text-right font-medium">{z.odhad ? "Zisk (odhad)" : "Zisk"}</th><th className="w-16 pr-3" /></tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {fin.alokace.map((a) => {
-                      const inv = db.investori.find((i) => i.id === a.investor_id);
-                      const podil = fin.celkem + rozdeleni.firmaVlozila ? a.castka / (fin.celkem + rozdeleni.firmaVlozila) : 0;
-                      return (
-                        <tr key={a.id} className="cursor-pointer hover:bg-muted/50" onClick={() => setAlok({ upravit: a })}>
-                          <td className="px-4 py-2">{inv ? <Link to={`/investori/${inv.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{jmenoInvestora(inv)}</Link> : "?"}</td>
-                          <td className="px-2 text-xs text-muted-foreground">{a.ucel === "reko" ? "rekonstrukce" : "koupě"}</td>
-                          <td className="num px-2 text-right">{kc(a.castka)}</td>
-                          <td className="num px-2 text-right">{pct(podil)}</td>
-                          <td className={cn("num px-4 text-right", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>{z.zisk == null ? "–" : kc(Math.round(z.zisk * podil))}</td>
-                          <td className="pr-3" onClick={(e) => e.stopPropagation()}>
-                            <RadekAkce co="přiřazení" popis={`${inv ? jmenoInvestora(inv) : "?"} · ${kc(a.castka)} z tohoto bytu. Peníze se mu vrátí mezi volné.`}
-                              onUpravit={() => setAlok({ upravit: a })} onSmazat={() => void smazat("alokace", a.id)} />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    {rozdeleni.firmaVlozila > 0 && (
-                      <tr className="bg-primary/5">
-                        <td className="px-4 py-2 font-semibold text-primary">Firma (vlastní peníze)</td>
-                        <td className="px-2 text-xs text-muted-foreground">nepokryto investory</td>
-                        <td className="num px-2 text-right">{kc(rozdeleni.firmaVlozila)}</td>
-                        <td className="num px-2 text-right">{pct(rozdeleni.firmaPodil)}</td>
-                        <td className={cn("num px-4 text-right font-semibold", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>{kc(rozdeleni.firmaZisk)}</td>
-                        <td />
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="-mx-4 divide-y border-y">
+                {fin.alokace.map((a) => {
+                  const inv = db.investori.find((i) => i.id === a.investor_id);
+                  const podil = fin.celkem + rozdeleni.firmaVlozila ? a.castka / (fin.celkem + rozdeleni.firmaVlozila) : 0;
+                  return (
+                    <li key={a.id} className="flex cursor-pointer items-center gap-2 px-4 py-2.5 hover:bg-muted/50" onClick={() => setAlok({ upravit: a })}>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="truncate font-medium">{inv ? <Link to={`/investori/${inv.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">{jmenoInvestora(inv)}</Link> : "?"}</span>
+                          <span className="num shrink-0 whitespace-nowrap font-medium">{kc(a.castka)}</span>
+                        </div>
+                        <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+                          <span className="whitespace-nowrap">{a.ucel === "reko" ? "rekonstrukce" : "koupě"} · <span className="num">{pct(podil)}</span></span>
+                          <span className={cn("num shrink-0 whitespace-nowrap", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>
+                            {z.zisk == null ? "zisk –" : `${z.odhad ? "zisk odhad " : "zisk "}${kc(Math.round(z.zisk * podil))}`}
+                          </span>
+                        </div>
+                      </div>
+                      <span onClick={(e) => e.stopPropagation()}>
+                        <RadekAkce co="přiřazení" popis={`${inv ? jmenoInvestora(inv) : "?"} · ${kc(a.castka)} z tohoto bytu. Peníze se mu vrátí mezi volné.`}
+                          onUpravit={() => setAlok({ upravit: a })} onSmazat={() => void smazat("alokace", a.id)} />
+                      </span>
+                    </li>
+                  );
+                })}
+                {rozdeleni.firmaVlozila > 0 && (
+                  <li className="flex items-center gap-2 bg-primary/5 px-4 py-2.5">
+                    <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-semibold text-primary">Firma (vlastní peníze)</span>
+                      <span className="num shrink-0 whitespace-nowrap font-medium">{kc(rozdeleni.firmaVlozila)}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+                      <span className="whitespace-nowrap">nepokryto investory · <span className="num">{pct(rozdeleni.firmaPodil)}</span></span>
+                      <span className={cn("num shrink-0 whitespace-nowrap font-semibold", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>zisk {kc(rozdeleni.firmaZisk)}</span>
+                    </div>
+                    </div>
+                    {/* místo tlačítek, ať částky lícují s řádky nad */}
+                    <span className="w-[52px] shrink-0" />
+                  </li>
+                )}
+              </ul>
             )}
             {z.zisk != null && <p className="mt-3 text-xs text-muted-foreground">Zisk {kc(z.zisk)} se dělí podle podílu na penězích v bytě. Investorům se po prodeji připíše do poolu (reinvestice), část firmy je zisk firmy.</p>}
           </Panel>
