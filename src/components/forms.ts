@@ -15,6 +15,55 @@ export const novyInvestor = (): Partial<Investor> => ({
   faze: "novy", stitky: [], datum_smlouvy: dnes(),
 });
 
+/** Krátký formulář nového investora: jen to hlavní + kolik vložil. Zbytek se doplní v „Upravit“. */
+export const novyInvestorKratce = (): Record<string, unknown> => ({ typ: "fo", jmeno: "", prijmeni: "", vklad: null, datum_vkladu: dnes(), ocekavany_vynos: 20, ucel: "oboje" });
+
+export function novyInvestorFields(v: Record<string, unknown>): Field[] {
+  return [
+    { key: "typ", label: "Kdo investuje", type: "select", full: true, options: [{ value: "fo", label: "Člověk" }, { value: "po", label: "Firma" }] },
+    ...(v.typ === "po"
+      ? ([
+          { key: "nazev_firmy", label: "Název firmy", type: "text", required: true },
+          { key: "ico", label: "IČO", type: "text" },
+        ] as Field[])
+      : ([
+          { key: "jmeno", label: "Jméno", type: "text", required: true },
+          { key: "prijmeni", label: "Příjmení", type: "text", required: true },
+        ] as Field[])),
+    { key: "telefon", label: "Telefon", type: "tel", placeholder: "+420…" },
+    { key: "email", label: "E-mail", type: "email" },
+    { key: "vklad", label: "Kolik investoval", type: "money", velke: true, full: true, help: "Zapíše se jako vklad. Když ještě nic neposlal, nech prázdné." },
+    ...(v.vklad ? ([{ key: "datum_vkladu", label: "Kdy poslal peníze", type: "date", help: "Od tohoto dne běží jeho období." }] as Field[]) : []),
+    { key: "ocekavany_vynos", label: "Výnos dle smlouvy", type: "number", suffix: "% p.a.", placeholder: "20" },
+    { key: "ucel", label: "Na co smí jít jeho peníze", type: "select", full: true, options: [
+      { value: "oboje", label: "Byt i reko" },
+      { value: "byt", label: "Jen na byt" },
+      { value: "reko", label: "Jen na reko" },
+    ] },
+  ];
+}
+
+/** Z krátkého formuláře: investor (s rozumnými výchozími hodnotami) a případný první vklad. */
+export function novyInvestorZFormulare(v: Record<string, unknown>, den: string): { investor: Partial<Investor>; vklad: { castka: number; datum: string } | null } {
+  const { vklad: castka, datum_vkladu, ...zbytek } = v;
+  const datum = (datum_vkladu as string) || den;
+  const ma = typeof castka === "number" && castka > 0;
+  return {
+    investor: {
+      ...novyInvestor(),
+      ...(zbytek as Partial<Investor>),
+      typ: (zbytek.typ as Investor["typ"]) ?? "fo",
+      jmeno: (zbytek.jmeno as string) ?? "",
+      prijmeni: (zbytek.prijmeni as string) ?? "",
+      ocekavany_vynos: (zbytek.ocekavany_vynos as number | null) ?? 20,
+      ucel: (zbytek.ucel as Investor["ucel"]) ?? "oboje",
+      faze: ma ? "ceka" : "novy",
+      datum_smlouvy: ma ? datum : den,
+    },
+    vklad: ma ? { castka: castka as number, datum } : null,
+  };
+}
+
 export function investorFields(db: DB) {
   return (v: Record<string, unknown>): Field[] => [
     { key: "s1", type: "section", label: "Kdo to je" },

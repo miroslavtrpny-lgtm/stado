@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { investorStav, jmenoInvestora } from "@/lib/calc";
+import { dnes, investorStav, jmenoInvestora } from "@/lib/calc";
 import { INVESTOR_FAZE, UCEL_NAZEV, type Investor } from "@/lib/types";
 import { datum, kc, pct } from "@/lib/format";
 import { FazeBadge, PageHeader, Prazdne, Stitky } from "@/components/common";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormDialog } from "@/components/FormDialog";
-import { investorFields, novyInvestor, ocistit, vsechnyStitky } from "@/components/forms";
+import { novyInvestorFields, novyInvestorKratce, novyInvestorZFormulare, vsechnyStitky } from "@/components/forms";
 import { cn } from "@/lib/utils";
 
 export default function Investori() {
@@ -130,8 +130,16 @@ export default function Investori() {
         </>
       )}
 
-      <FormDialog open={novy} onOpenChange={setNovy} title="Nový investor" wide fields={investorFields(db)} initial={novyInvestor()}
-        onSubmit={async (v) => { const r = await vlozit("investori", ocistit<Investor>(v)); if (r) nav(`/investori/${r.id}`); return !!r; }} />
+      <FormDialog open={novy} onOpenChange={setNovy} title="Nový investor" description="Jen to hlavní. Rodné číslo, adresu, smlouvu a další doplníš později přes Upravit."
+        fields={novyInvestorFields} initial={novyInvestorKratce()}
+        onSubmit={async (v) => {
+          const { investor, vklad } = novyInvestorZFormulare(v, dnes());
+          const r = await vlozit("investori", investor);
+          if (!r) return false;
+          if (vklad) await vlozit("pohyby", { investor_id: r.id, typ: "vklad", castka: vklad.castka, datum: vklad.datum, poznamka: null });
+          nav(`/investori/${r.id}`);
+          return true;
+        }} />
     </div>
   );
 }
