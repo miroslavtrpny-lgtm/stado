@@ -6,23 +6,29 @@ import { FormDialog, type Field } from "@/components/FormDialog";
 import { Input } from "@/components/ui/input";
 import { useStore } from "@/lib/store";
 import { jmenoInvestora, jmenoKlienta } from "@/lib/calc";
+import { jmenoPartnera } from "@/lib/partneri";
 import type { DB, Ukol } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export type Komu = { investor_id?: string; klient_id?: string };
+export type Komu = { investor_id?: string; klient_id?: string; partner_id?: string };
 
-/** Všichni lidé, kterým jde zadat úkol (investoři bez firmy + úvěroví klienti). */
+/** Všichni lidé, kterým jde zadat úkol (investoři bez firmy, úvěroví klienti, partneři). */
 export function lide(db: DB) {
   return [
     ...db.investori.filter((i) => !i.je_firma).map((i) => ({ klic: `investor:${i.id}`, jmeno: jmenoInvestora(i), typ: "Investor" })),
     ...db.klienti.map((k) => ({ klic: `klient:${k.id}`, jmeno: jmenoKlienta(k), typ: "Klient" })),
+    ...db.partneri.map((p) => ({ klic: `partner:${p.id}`, jmeno: jmenoPartnera(p), typ: "Partner" })),
   ].sort((a, b) => a.jmeno.localeCompare(b.jmeno, "cs"));
 }
 
-export function jmenoOsoby(db: DB, u: Pick<Ukol, "investor_id" | "klient_id">): { jmeno: string; odkaz: string } {
+export function jmenoOsoby(db: DB, u: Pick<Ukol, "investor_id" | "klient_id" | "partner_id">): { jmeno: string; odkaz: string } {
   if (u.investor_id) {
     const i = db.investori.find((x) => x.id === u.investor_id);
     return { jmeno: i ? jmenoInvestora(i) : "?", odkaz: `/investori/${u.investor_id}` };
+  }
+  if (u.partner_id) {
+    const p = db.partneri.find((x) => x.id === u.partner_id);
+    return { jmeno: p ? jmenoPartnera(p) : "?", odkaz: `/partneri/${u.partner_id}` };
   }
   const k = db.klienti.find((x) => x.id === u.klient_id);
   return { jmeno: k ? jmenoKlienta(k) : "?", odkaz: `/klienti/${u.klient_id}` };
@@ -54,7 +60,7 @@ function VyberLidi({ db, value, onChange }: { db: DB; value: string[]; onChange:
         </div>
       )}
       {vsichni.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Zatím tu nejsou žádní investoři ani klienti.</p>
+        <p className="text-sm text-muted-foreground">Zatím tu nejsou žádní investoři, klienti ani partneři.</p>
       ) : (
         <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
           {seznam.map((l) => {
@@ -76,7 +82,7 @@ export function UkolDialog({ open, onOpenChange, preset, upravit: puvodni }: { o
   const { db, vlozit, upravit } = useStore();
   const pocatecni = puvodni
     ? { ...puvodni }
-    : { nazev: "", popis: "", termin: "", body: "10", osoby: preset?.investor_id ? [`investor:${preset.investor_id}`] : preset?.klient_id ? [`klient:${preset.klient_id}`] : [] };
+    : { nazev: "", popis: "", termin: "", body: "10", osoby: preset?.investor_id ? [`investor:${preset.investor_id}`] : preset?.klient_id ? [`klient:${preset.klient_id}`] : preset?.partner_id ? [`partner:${preset.partner_id}`] : [] };
 
   return (
     <FormDialog
@@ -98,7 +104,7 @@ export function UkolDialog({ open, onOpenChange, preset, upravit: puvodni }: { o
         let ok = 0;
         for (const o of osoby) {
           const [typ, id] = o.split(":");
-          if (await vlozit("ukoly", { ...zaklad, investor_id: typ === "investor" ? id : null, klient_id: typ === "klient" ? id : null, stav: "otevreno" })) ok++;
+          if (await vlozit("ukoly", { ...zaklad, investor_id: typ === "investor" ? id : null, klient_id: typ === "klient" ? id : null, partner_id: typ === "partner" ? id : null, stav: "otevreno" })) ok++;
         }
         if (ok) toast.success(ok === 1 ? "Úkol zadán" : `Úkol zadán ${ok} lidem`);
         return ok === osoby.length;

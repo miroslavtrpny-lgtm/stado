@@ -22,10 +22,10 @@ export function bodyZaUkol(u: Pick<Ukol, "body" | "termin" | "odevzdano_at">): n
   return Math.max(0, Math.round((u.body * (10 + rozdil)) / 10)); // celá čísla → bez chyb zaokrouhlení
 }
 
-export type Osoba = { typ: "investor" | "klient"; id: string };
+export type Osoba = { typ: "investor" | "klient" | "partner"; id: string };
 
-export const patriOsobe = (u: Pick<Ukol, "investor_id" | "klient_id">, o: Osoba) =>
-  o.typ === "investor" ? u.investor_id === o.id : u.klient_id === o.id;
+export const patriOsobe = (u: Pick<Ukol, "investor_id" | "klient_id" | "partner_id">, o: Osoba) =>
+  o.typ === "investor" ? u.investor_id === o.id : o.typ === "klient" ? u.klient_id === o.id : u.partner_id === o.id;
 
 export function statistikaUkolu(ukoly: Ukol[], osoba: Osoba, dnes: string) {
   const moje = ukoly.filter((u) => patriOsobe(u, osoba));

@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { cn } from "@/lib/utils";
 import { UkolyPanel } from "@/components/UkolyPanel";
 import { PristupPanel } from "@/components/PristupPanel";
+import { PartnerRadek } from "@/components/PartnerRadek";
 
 export default function KlientDetail() {
   const { id } = useParams();
@@ -131,6 +132,7 @@ export default function KlientDetail() {
           )}
         </Panel>
         <Panel className="lg:col-span-2" title="Údaje">
+          <PartnerRadek partnerId={k.partner_id} label="Přivedl partner" />
           <Radek label="Telefon">{k.telefon}</Radek>
           <Radek label="E-mail">{k.email}</Radek>
           <Radek label="Adresa">{[k.ulice, [k.psc, k.mesto].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null}</Radek>

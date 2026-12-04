@@ -1,6 +1,6 @@
 // Data portálu investora/klienta: jen fakta o jednom člověku (stejný tvar vrací RPC moje_data()).
-import { bytFinancovani, bytNaklady, jeAktivni } from "./calc";
-import type { Byt, DB, Investor, Klient, Pohyb, Uver } from "./types";
+import { bytFinancovani, bytNaklady, jeAktivni, jmenoInvestora, jmenoKlienta } from "./calc";
+import type { Byt, DB, Investor, Klient, Odmena, Partner, Pohyb, Uver } from "./types";
 
 export interface PortalByt {
   id: string;
@@ -29,6 +29,11 @@ export interface PortalData {
   pohyby: Pohyb[];
   uvery: Uver[];
   byty: PortalByt[];
+  // partner: jeho odměny, byty koupené na jeho firmu (jen název a fáze) a jména lidí, které přivedl
+  partner: Partner | null;
+  odmeny: Odmena[];
+  partner_byty: { id: string; nazev: string | null; adresa: string | null; mesto: string | null; faze: Byt["faze"] }[];
+  privedeni: { jmeno: string; typ: "investor" | "klient" }[];
 }
 
 function naPortal(b: Byt, db: DB, investorId: string | null): PortalByt {
@@ -48,8 +53,11 @@ function naPortal(b: Byt, db: DB, investorId: string | null): PortalByt {
   };
 }
 
+export const PRAZDNY_PORTAL: PortalData = { investor: null, klient: null, pohyby: [], uvery: [], byty: [], partner: null, odmeny: [], partner_byty: [], privedeni: [] };
+
 /** Z plné databáze (admin, demo, náhled) – stejný výběr jako RPC moje_data(). */
-export function portalZDb(db: DB, investorId: string | null, klientId: string | null): PortalData {
+export function portalZDb(db: DB, investorId: string | null, klientId: string | null, partnerId: string | null = null): PortalData {
+  const partner = partnerId ? (db.partneri ?? []).find((p) => p.id === partnerId) ?? null : null;
   const investor = investorId ? db.investori.find((i) => i.id === investorId) ?? null : null;
   const klient = klientId ? db.klienti.find((k) => k.id === klientId) ?? null : null;
   const idInv = new Set(investor ? db.alokace.filter((a) => a.investor_id === investor.id).map((a) => a.byt_id) : []);
@@ -58,11 +66,22 @@ export function portalZDb(db: DB, investorId: string | null, klientId: string | 
     .map((b) => naPortal(b, db, investor?.id ?? null));
   return {
     // interní poznámky a štítky admina se do portálu neposílají (stejně jako v RPC moje_data)
-    investor: investor ? ({ ...investor, poznamky: null, stitky: [] } as Investor) : null,
-    klient: klient ? ({ ...klient, poznamky: null, stitky: [] } as Klient) : null,
+    investor: investor ? ({ ...investor, poznamky: null, stitky: [], partner_id: undefined } as Investor) : null,
+    klient: klient ? ({ ...klient, poznamky: null, stitky: [], partner_id: undefined } as Klient) : null,
     pohyby: investor ? db.pohyby.filter((p) => p.investor_id === investor.id).map((p) => ({ ...p, poznamka: null })) : [],
     uvery: klient ? (db.uvery ?? []).filter((u) => u.klient_id === klient.id).map((u) => ({ ...u, poznamka: null })) : [],
     byty,
+    partner: partner ? { ...partner, poznamky: null, stitky: [] } : null,
+    odmeny: partner ? (db.odmeny ?? []).filter((o) => o.partner_id === partner.id).map((o) => ({ ...o, poznamka: null })) : [],
+    partner_byty: partner
+      ? db.byty.filter((b) => b.partner_id === partner.id).map((b) => ({ id: b.id, nazev: b.nazev, adresa: b.adresa, mesto: b.mesto, faze: b.faze }))
+      : [],
+    privedeni: partner
+      ? [
+          ...db.investori.filter((i) => i.partner_id === partner.id).map((i) => ({ jmeno: jmenoInvestora(i), typ: "investor" as const })),
+          ...db.klienti.filter((k) => k.partner_id === partner.id).map((k) => ({ jmeno: jmenoKlienta(k), typ: "klient" as const })),
+        ]
+      : [],
   };
 }
 
@@ -77,6 +96,8 @@ export function portalNaDb(p: PortalData): DB {
     stitky: [], poznamky: null, vyplata_klientovi: b.vyplata_klientovi, vyplaceno_klientovi: b.vyplaceno_klientovi, created_at: T,
   }));
   return {
+    partneri: [],
+    odmeny: [],
     historie: [],
     ukoly: [],
     nastaveni: [],

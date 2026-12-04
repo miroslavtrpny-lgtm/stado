@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRightLeft, History, ShoppingCart, Activity, Hammer, Home, Pencil, Plus, Receipt, Sparkles, Tag, Trash2, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
+import { PartnerRadek } from "@/components/PartnerRadek";
 import { retezBytu, udalostiBytu, odhadBytu, bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
 import { BYT_FAZE, UCEL_NAZEV, type Alokace, type Byt, type Naklad } from "@/lib/types";
 import { datum, kc, pct } from "@/lib/format";
@@ -247,6 +248,7 @@ export default function BytDetail() {
           <Radek label="Předpokládaná cena">{kc(b.predpokladana_cena)}</Radek>
           <Radek label="Odhad teď (Valo)">{b.odhad ? kc(b.odhad) : null}</Radek>
           <Radek label="Odhad po rekonstrukci">{b.odhad_po_reko ? kc(b.odhad_po_reko) : null}</Radek>
+          <PartnerRadek partnerId={b.partner_id} label="Na firmu partnera" />
           {b.predchozi_id && (() => { const p = db.byty.find((x) => x.id === b.predchozi_id); return p ? <Radek label="Koupeno z bytu"><Link to={`/byty/${p.id}`} className="text-primary hover:underline">{nazevBytu(p)}</Link></Radek> : null; })()}
         </div>
         {b.poznamky && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{b.poznamky}</p>}

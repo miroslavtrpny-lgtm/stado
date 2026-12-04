@@ -1,4 +1,4 @@
-// Admin: náhled, co přesně uvidí investor / klient po přihlášení (jen ke čtení).
+// Admin: náhled, co přesně uvidí investor / klient / partner po přihlášení (jen ke čtení).
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Eye } from "lucide-react";
@@ -22,15 +22,16 @@ export default function NahledPortalu() {
     nacistProfily().then(setProfily).catch(() => setProfily([]));
   }, []);
   if (nacita) return null;
-  if ((typ !== "investor" && typ !== "klient") || !id) return <Prazdne>Neznámý náhled.</Prazdne>;
+  if ((typ !== "investor" && typ !== "klient" && typ !== "partner") || !id) return <Prazdne>Neznámý náhled.</Prazdne>;
 
   // má-li člověk účet, náhled ukáže všechno, co účet vidí (i druhou vazbu)
-  const ucet = profily.find((p) => (typ === "investor" ? p.investor_id === id : p.klient_id === id));
-  const vazby = ucet ?? { investor_id: typ === "investor" ? id : null, klient_id: typ === "klient" ? id : null };
-  const data = portalZDb(db, vazby.investor_id, vazby.klient_id);
+  const klic = typ === "investor" ? "investor_id" : typ === "klient" ? "klient_id" : "partner_id";
+  const ucet = profily.find((p) => p[klic] === id);
+  const vazby = ucet ?? { investor_id: typ === "investor" ? id : null, klient_id: typ === "klient" ? id : null, partner_id: typ === "partner" ? id : null };
+  const data = portalZDb(db, vazby.investor_id, vazby.klient_id, vazby.partner_id ?? null);
   const osoby = osobyProfilu(vazby);
   const ukoly = db.ukoly.filter((u) => osoby.some((o) => patriOsobe(u, o)));
-  const zpet = typ === "investor" ? `/investori/${id}` : `/klienti/${id}`;
+  const zpet = typ === "investor" ? `/investori/${id}` : typ === "klient" ? `/klienti/${id}` : `/partneri/${id}`;
 
   return (
     <div className="space-y-5">

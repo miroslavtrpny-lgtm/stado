@@ -49,6 +49,10 @@ const Obchody = lazy(() => sObnovou(nactiObchody));
 const Dostihy = lazy(() => sObnovou(nactiDostihy));
 const nactiUkoly = () => import("@/pages/Ukoly");
 const Ukoly = lazy(() => sObnovou(nactiUkoly));
+const nactiPartneri = () => import("@/pages/Partneri");
+const Partneri = lazy(() => sObnovou(nactiPartneri));
+const nactiPartnerDetail = () => import("@/pages/PartnerDetail");
+const PartnerDetail = lazy(() => sObnovou(nactiPartnerDetail));
 const nactiNahled = () => import("@/pages/NahledPortalu");
 const NahledPortalu = lazy(() => sObnovou(nactiNahled));
 const PortalApp = lazy(() => sObnovou(() => import("@/portal/PortalApp")));
@@ -137,6 +141,8 @@ export default function App() {
               <Route path="byty/:id" element={<BytDetail />} />
               <Route path="klienti" element={<Klienti />} />
               <Route path="klienti/:id" element={<KlientDetail />} />
+              <Route path="partneri" element={<Partneri />} />
+              <Route path="partneri/:id" element={<PartnerDetail />} />
               <Route path="dostihy" element={<Dostihy />} />
               <Route path="ukoly" element={<Ukoly />} />
               <Route path="nahled/:typ/:id" element={<NahledPortalu />} />

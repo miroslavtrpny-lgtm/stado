@@ -18,7 +18,7 @@ const byt = (id: string, p: Partial<Byt> = {}): Byt => ({
   datum_koupe: null, datum_prodeje: null, stitky: ["kupec: X"], poznamky: "tajné", odhad: 1_700_000, odhad_po_reko: 1_900_000, created_at: T, ...p,
 });
 const alok = (byt_id: string, investor_id: string, castka: number): Alokace => ({ id: byt_id + investor_id, byt_id, investor_id, castka, ucel: "byt", datum: null, created_at: T });
-const db0 = (): DB => ({ historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [] });
+const db0 = (): DB => ({ partneri: [], odmeny: [], historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [] });
 
 describe("uživatelské jméno", () => {
   it("jméno se mění na e-mail, e-mail zůstává", () => {

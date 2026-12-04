@@ -13,6 +13,7 @@ import { AlokaceDialog } from "@/components/AlokaceDialog";
 import { cn } from "@/lib/utils";
 import { UkolyPanel } from "@/components/UkolyPanel";
 import { PristupPanel } from "@/components/PristupPanel";
+import { PartnerRadek } from "@/components/PartnerRadek";
 
 const POHYB_NAZEV: Record<Pohyb["typ"], string> = { vklad: "Vklad", vyber: "Výběr kapitálu", vyplata: "Výplata zisku" };
 
@@ -90,6 +91,7 @@ export default function InvestorDetail() {
         </Panel>
 
         <Panel className="lg:col-span-2" title="Údaje">
+          <PartnerRadek partnerId={inv.partner_id} label="Přivedl partner" />
           <Radek label="Telefon">{inv.telefon}</Radek>
           <Radek label="E-mail">{inv.email}</Radek>
           <Radek label="Adresa">{[inv.ulice, [inv.psc, inv.mesto].filter(Boolean).join(" ")].filter(Boolean).join(", ") || null}</Radek>

@@ -1,4 +1,4 @@
-// Dostihy: investoři i úvěroví klienti závodí jako koně na 3D dostihové dráze. Každý může mít svého koně (zlatý, diamantový…).
+// Dostihy: investoři, úvěroví klienti i partneři závodí jako koně na 3D dostihové dráze. Každý může mít svého koně (zlatý, diamantový…).
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RotateCcw } from "lucide-react";
@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 import { dnes, investorStav, jmenoInvestora, jmenoKlienta, klientStav, type InvestorStav } from "@/lib/calc";
 import { kc, kcKratce, parseCastka, pct } from "@/lib/format";
 import { skore, statistikaUkolu, ziskProFirmu, type Osoba } from "@/lib/ukoly";
+import { jmenoPartnera } from "@/lib/partneri";
 import { Input } from "@/components/ui/input";
 import { PageHeader, Prazdne } from "@/components/common";
 import { Kun, SKINY, skinPro } from "@/components/Kun";
@@ -39,7 +40,7 @@ const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: Inve
 
 interface Zavodnik {
   id: string;
-  tabulka: "investori" | "klienti";
+  tabulka: "investori" | "klienti" | "partneri";
   jmeno: string;
   odkaz: string;
   created_at: string;
@@ -78,6 +79,7 @@ export default function Dostihy() {
   const [metrika, setMetrika] = useState<Metrika>("skore");
   const [sFirmou, setSFirmou] = useState(false);
   const [sKlienty, setSKlienty] = useState(true);
+  const [sPartnery, setSPartnery] = useState(true);
   const [start, setStart] = useState(0);
   const [faze, setFaze] = useState<"start" | "bezi" | "cil">("start");
   const [vyber, setVyber] = useState<Zavodnik | null>(null);
@@ -106,11 +108,19 @@ export default function Dostihy() {
     const kl = sKlienty
       ? db.klienti.map((k) => ({ id: k.id, tabulka: "klienti" as const, jmeno: jmenoKlienta(k), odkaz: `/klienti/${k.id}`, created_at: k.created_at, kun: k.kun, h: m.klient(klientStav(k, db), extra({ typ: "klient", id: k.id })) }))
       : [];
-    return [...inv, ...kl]
+    // partneři mají jen úkoly (body, spolehlivost); peněžní ukazatele u nich nejsou
+    const jenUkoly: Metrika[] = ["skore", "body", "spolehlivost"];
+    const par = sPartnery
+      ? db.partneri.map((p) => {
+          const x = extra({ typ: "partner", id: p.id });
+          return { id: p.id, tabulka: "partneri" as const, jmeno: jmenoPartnera(p), odkaz: `/partneri/${p.id}`, created_at: p.created_at, kun: p.kun, h: jenUkoly.includes(metrika) ? m.hodnota({} as InvestorStav, x) : null };
+        })
+      : [];
+    return [...inv, ...kl, ...par]
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((z, idx) => ({ ...z, dres: DRESY[idx % DRESY.length], skin: skinPro(z.id, z.kun) }))
       .sort((a, b) => (b.h ?? -Infinity) - (a.h ?? -Infinity));
-  }, [db, m, sFirmou, sKlienty, kcZaBod]);
+  }, [db, m, metrika, sFirmou, sKlienty, sPartnery, kcZaBod]);
 
   // dráhy podle pořadí v evidenci (ať kůň neskáče mezi dráhami při změně ukazatele)
   const drahy = useMemo(() => [...zavodnici].sort((a, b) => a.created_at.localeCompare(b.created_at)), [zavodnici]);
@@ -124,7 +134,7 @@ export default function Dostihy() {
       t2 = window.setTimeout(() => setFaze("cil"), DOBA);
     }, 350);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [metrika, sFirmou, sKlienty, start, zavodnici.length]);
+  }, [metrika, sFirmou, sKlienty, sPartnery, start, zavodnici.length]);
 
   if (nacita) return null;
 
@@ -149,7 +159,7 @@ export default function Dostihy() {
         .prach span{position:absolute;bottom:2px;width:10px;height:10px;border-radius:50%;background:#d6b48a;animation:prach .6s linear infinite}
       `}</style>
 
-      <PageHeader title="Dostihy" sub="Kdo vede – investoři i úvěroví klienti? Klikni na koně v tabulce a vyber mu vzhled.">
+      <PageHeader title="Dostihy" sub="Kdo vede – investoři, úvěroví klienti i partneři? Klikni na koně v tabulce a vyber mu vzhled.">
         <Button variant="outline" onClick={() => setStart((x) => x + 1)}><RotateCcw className="size-4" /> Znovu odstartovat</Button>
       </PageHeader>
 
@@ -159,6 +169,7 @@ export default function Dostihy() {
           <SelectContent>{Object.entries(METRIKY).map(([k, v]) => <SelectItem key={k} value={k}>{v.nazev}</SelectItem>)}</SelectContent>
         </Select>
         <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sKlienty} onCheckedChange={setSKlienty} /> Úvěroví klienti</label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sPartnery} onCheckedChange={setSPartnery} /> Partneři</label>
         <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sFirmou} onCheckedChange={setSFirmou} /> Firma</label>
         {metrika === "skore" && <KcZaBod hodnota={kcZaBod} onUlozit={async (n) => {
           if (nastaveniBodu) await upravit("nastaveni", nastaveniBodu.id, { hodnota: String(n) });

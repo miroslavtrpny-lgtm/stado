@@ -2,7 +2,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { DB, Profil, Tabulka, Ukol } from "./types";
 import { naEmail } from "./ucet";
-import { portalZDb, type PortalData } from "./portal";
+import { PRAZDNY_PORTAL, portalZDb, type PortalData } from "./portal";
 import { demoData } from "./demo-data";
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -11,7 +11,7 @@ const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const supabase: SupabaseClient | null = URL_ && KEY ? createClient(URL_, KEY) : null;
 export const DEMO = !supabase;
 
-const TABULKY: Tabulka[] = ["investori", "pohyby", "byty", "naklady", "alokace", "klienti", "uvery", "historie", "ukoly", "nastaveni"];
+const TABULKY: Tabulka[] = ["investori", "pohyby", "byty", "naklady", "alokace", "klienti", "uvery", "historie", "ukoly", "nastaveni", "partneri", "odmeny"];
 const LS_KEY = "stado-demo-db";
 
 type Row = { id: string } & Record<string, unknown>;
@@ -20,7 +20,7 @@ function cisla(t: Tabulka, r: Row): Row {
   // Supabase vrací numeric jako string – převést na number
   const out: Row = { ...r };
   for (const [k, v] of Object.entries(out)) {
-    if (typeof v === "string" && /^(castka|kupni_cena|ostatni_naklady|rozpocet_reko|predpokladana_cena|prodejni_cena|vyse_uveru|ocekavany_vynos|odhad|odhad_po_reko|vyplata_klientovi)$/.test(k))
+    if (typeof v === "string" && /^(castka|kupni_cena|ostatni_naklady|rozpocet_reko|predpokladana_cena|prodejni_cena|vyse_uveru|ocekavany_vynos|odhad|odhad_po_reko|vyplata_klientovi|zaklad|procento)$/.test(k))
       out[k] = Number(v);
   }
   void t;
@@ -36,6 +36,8 @@ function lsLoad(): DB {
       d.historie ??= [];
       d.ukoly ??= [];
       d.nastaveni ??= [];
+      d.partneri ??= [];
+      d.odmeny ??= [];
       return d;
     }
   } catch {
@@ -100,14 +102,21 @@ export async function smazat(t: Tabulka, id: string): Promise<void> {
       d.pohyby = d.pohyby.filter((p) => p.investor_id !== id);
       d.alokace = d.alokace.filter((a) => a.investor_id !== id);
     }
-    // účty jako v databázi (v1.6.2): druhá vazba zůstane, jinak se účet smaže
-    if (t === "investori" || t === "klienti") {
-      const k = t === "investori" ? "investor_id" : "klient_id";
-      const jina = t === "investori" ? "klient_id" : "investor_id";
+    // účty jako v databázi (v1.7): jiná vazba zůstane, jinak se účet smaže
+    if (t === "investori" || t === "klienti" || t === "partneri") {
+      const k = t === "investori" ? "investor_id" : t === "klienti" ? "klient_id" : "partner_id";
+      const jine = (["investor_id", "klient_id", "partner_id"] as const).filter((x) => x !== k);
       d.ukoly = d.ukoly.filter((u) => u[k] !== id);
-      ulozDemoUcty(demoUcty().filter((u) => u[k] !== id || u[jina]).map((u) => (u[k] === id ? { ...u, [k]: null } : u)));
+      d.odmeny = d.odmeny.map((o) => (k !== "partner_id" && o[k] === id ? { ...o, [k]: null } : o)).filter((o) => o.partner_id !== id);
+      ulozDemoUcty(demoUcty().filter((u) => u[k] !== id || jine.some((x) => u[x])).map((u) => (u[k] === id ? { ...u, [k]: null } : u)));
+    }
+    if (t === "partneri") {
+      d.byty = d.byty.map((b) => (b.partner_id === id ? { ...b, partner_id: null } : b));
+      d.investori = d.investori.map((i) => (i.partner_id === id ? { ...i, partner_id: null } : i));
+      d.klienti = d.klienti.map((k) => (k.partner_id === id ? { ...k, partner_id: null } : k));
     }
     if (t === "byty") {
+      d.odmeny = d.odmeny.map((o) => (o.byt_id === id ? { ...o, byt_id: null } : o));
       d.naklady = d.naklady.filter((n) => n.byt_id !== id);
       d.alokace = d.alokace.filter((a) => a.byt_id !== id);
     }
@@ -171,7 +180,7 @@ export async function odhlasit() {
 
 type DemoUcet = Profil & { heslo: string };
 const LS_UCTY = "stado-demo-ucty";
-const DEMO_ADMIN: Profil = { user_id: "admin", role: "admin", investor_id: null, klient_id: null, jmeno_uctu: "admin", aktivni: true, created_at: "1970-01-01T00:00:00Z" };
+const DEMO_ADMIN: Profil = { user_id: "admin", role: "admin", investor_id: null, klient_id: null, partner_id: null, jmeno_uctu: "admin", aktivni: true, created_at: "1970-01-01T00:00:00Z" };
 
 function demoUcty(): DemoUcet[] {
   try {
@@ -221,18 +230,19 @@ export async function nacistProfily(): Promise<Profil[]> {
 export async function nacistMojeData(): Promise<PortalData | null> {
   if (!supabase) {
     const p = await mujProfil();
-    if (!p || !p.aktivni || (!p.investor_id && !p.klient_id)) return null;
-    return portalZDb(lsLoad(), p.investor_id, p.klient_id);
+    if (!p || !p.aktivni || (!p.investor_id && !p.klient_id && !p.partner_id)) return null;
+    return portalZDb(lsLoad(), p.investor_id, p.klient_id, p.partner_id ?? null);
   }
   const { data, error } = await supabase.rpc("moje_data");
   if (error) throw error;
-  return (data as PortalData | null) ?? null;
+  return data ? { ...PRAZDNY_PORTAL, ...(data as Partial<PortalData>) } : null;
 }
 
 export async function nacistMojeUkoly(): Promise<Ukol[]> {
   if (!supabase) {
     const p = await mujProfil();
-    return lsLoad().ukoly.filter((u) => (p?.investor_id && u.investor_id === p.investor_id) || (p?.klient_id && u.klient_id === p.klient_id));
+    if (!p?.aktivni) return [];
+    return lsLoad().ukoly.filter((u) => (p.investor_id && u.investor_id === p.investor_id) || (p.klient_id && u.klient_id === p.klient_id) || (p.partner_id && u.partner_id === p.partner_id));
   }
   const { data, error } = await supabase.rpc("moje_ukoly");
   if (error) throw error;
@@ -260,7 +270,7 @@ export async function spravaUctu(akce: AkceUctu, data: Record<string, unknown>):
     if (akce === "vytvorit") {
       const jmeno = String(data.jmeno ?? "").trim().toLowerCase();
       if (u.some((x) => x.jmeno_uctu === jmeno)) return { ok: false, chyba: "Toto jméno už existuje." };
-      const novy: DemoUcet = { user_id: crypto.randomUUID(), role: "clen", investor_id: (data.investor_id as string) ?? null, klient_id: (data.klient_id as string) ?? null, jmeno_uctu: jmeno, aktivni: true, created_at: new Date().toISOString(), heslo: String(data.heslo ?? "") };
+      const novy: DemoUcet = { user_id: crypto.randomUUID(), role: "clen", investor_id: (data.investor_id as string) ?? null, klient_id: (data.klient_id as string) ?? null, partner_id: (data.partner_id as string) ?? null, jmeno_uctu: jmeno, aktivni: true, created_at: new Date().toISOString(), heslo: String(data.heslo ?? "") };
       ulozDemoUcty([...u, novy]);
       return { ok: true, user_id: novy.user_id };
     }
@@ -269,7 +279,7 @@ export async function spravaUctu(akce: AkceUctu, data: Record<string, unknown>):
     if (akce === "smazat") u.splice(i, 1);
     if (akce === "zmenit_heslo") u[i].heslo = String(data.heslo ?? "");
     if (akce === "aktivni") u[i].aktivni = !!data.aktivni;
-    if (akce === "propojit") u[i] = { ...u[i], investor_id: (data.investor_id as string) ?? u[i].investor_id, klient_id: (data.klient_id as string) ?? u[i].klient_id };
+    if (akce === "propojit") u[i] = { ...u[i], investor_id: (data.investor_id as string) ?? u[i].investor_id, klient_id: (data.klient_id as string) ?? u[i].klient_id, partner_id: (data.partner_id as string) ?? u[i].partner_id ?? null };
     ulozDemoUcty(u);
     return { ok: true };
   }

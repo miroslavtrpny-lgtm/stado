@@ -1,5 +1,5 @@
 // Ukázková (vymyšlená) data pro DEMO režim – aby šlo aplikaci hned vyzkoušet.
-import type { Alokace, Byt, DB, Investor, Klient, Naklad, Pohyb, Uver } from "./types";
+import type { Alokace, Byt, DB, Investor, Klient, Naklad, Odmena, Partner, Pohyb, Uver } from "./types";
 
 const T = "2025-01-01T00:00:00Z";
 let n = 0;
@@ -38,7 +38,7 @@ export function demoData(): DB {
   ].map(([i, typ, castka, datum]) => ({ id: id("poh"), investor_id: (i as Investor).id, typ: typ as Pohyb["typ"], castka: castka as number, datum: datum as string, poznamka: null, created_at: T }));
 
   const klient1 = { id: id("kl"), jmeno: "Ondřej", prijmeni: "Horák", rodne_cislo: null, datum_narozeni: null, ulice: null, mesto: "Krupka", psc: null, email: null, telefon: "+420 605 999 000", banka: "Česká spořitelna", vyse_uveru: 1_200_000, datum_schvaleni: "2025-08-01", faze: "flipuje", stitky: [], poznamky: null, created_at: T } satisfies Klient;
-  const klient2 = { ...klient1, id: id("kl"), jmeno: "Lenka", prijmeni: "Veselá", mesto: "Varnsdorf", telefon: "+420 608 123 456", banka: "Hypoteční banka", vyse_uveru: 2_500_000, datum_schvaleni: "2026-10-15", faze: "uver_schvalen", stitky: ["volný úvěr"] } satisfies Klient;
+  const klient2: Klient = { ...klient1, id: id("kl"), jmeno: "Lenka", prijmeni: "Veselá", mesto: "Varnsdorf", telefon: "+420 608 123 456", banka: "Hypoteční banka", vyse_uveru: 2_500_000, datum_schvaleni: "2026-10-15", faze: "uver_schvalen", stitky: ["volný úvěr"] };
 
   const b1 = byt({ adresa: "Krásnobřezenská 21", mesto: "Ústí nad Labem", dispozice: "2+1", faze: "prodano", kupni_cena: 1_050_000, ostatni_naklady: 45_000, rozpocet_reko: 250_000, prodejni_cena: 1_790_000, datum_koupe: "2025-02-01", datum_prodeje: "2025-07-20", faze_od: "2025-07-20", stitky: ["hotovo"] });
   const b2 = byt({ adresa: "J. Seiferta 9", mesto: "Most", dispozice: "3+1", faze: "prodano", kupni_cena: 890_000, ostatni_naklady: 38_000, rozpocet_reko: 300_000, prodejni_cena: 1_550_000, datum_koupe: "2025-06-10", datum_prodeje: "2025-12-05", faze_od: "2025-12-05" });
@@ -68,7 +68,19 @@ export function demoData(): DB {
     { id: id("uv"), klient_id: klient2.id, banka: "ČSOB", castka: 1_000_000, stav: "ceka", datum: "2026-11-02", poznamka: "druhý úvěr na rekonstrukce", created_at: T },
   ];
 
+  // partner: na jeho firmu je koupený byt v Litvínově, přivedl Svobodu a L. Veselou
+  const partner: Partner = { id: id("par"), jmeno: "Radek", prijmeni: "Černý", nazev_firmy: "Černý Development s.r.o.", ico: "87654321", email: "radek@example.cz", telefon: "+420 731 222 333", stitky: ["firma na byty"], poznamky: "Bere 2 % z kupní ceny.", created_at: T };
+  b3.partner_id = partner.id;
+  svoboda.partner_id = partner.id;
+  klient2.partner_id = partner.id;
+  const odmeny: Odmena[] = [
+    { id: id("odm"), partner_id: partner.id, popis: "Nákup na firmu – Litvínov", byt_id: b3.id, investor_id: null, klient_id: null, zaklad: 980_000, procento: 2, castka: 19_600, datum: "2026-08-20", vyplaceno: true, datum_vyplaty: "2026-09-01", poznamka: null, created_at: T },
+    { id: id("odm"), partner_id: partner.id, popis: "Přivedl investora T. Svobodu", byt_id: null, investor_id: svoboda.id, klient_id: null, zaklad: null, procento: null, castka: 15_000, datum: "2026-06-01", vyplaceno: false, datum_vyplaty: null, poznamka: null, created_at: T },
+  ];
+
   return {
+    partneri: [partner],
+    odmeny,
     historie: [],
     ukoly: [],
     nastaveni: [],

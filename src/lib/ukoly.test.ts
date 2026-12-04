@@ -15,7 +15,7 @@ const byt = (id: string, p: Partial<Byt> = {}): Byt => ({
 });
 const alok = (byt_id: string, investor_id: string, castka: number): Alokace =>
   ({ id: byt_id + investor_id, byt_id, investor_id, castka, ucel: "byt", datum: null, created_at: T });
-const prazdna = (): DB => ({ historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [] });
+const prazdna = (): DB => ({ partneri: [], odmeny: [], historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [] });
 
 describe("body za úkol", () => {
   it("+1 bod za každý den náskoku", () => expect(bodyZaUkol({ body: 10, termin: "2026-12-10", odevzdano_at: "2026-12-07T09:00:00Z" })).toBe(13));

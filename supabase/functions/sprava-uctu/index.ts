@@ -1,4 +1,4 @@
-// Edge Function „sprava-uctu“: admin zakládá a spravuje účty investorů/klientů.
+// Edge Function „sprava-uctu“: admin zakládá a spravuje účty investorů, klientů a partnerů.
 // Service klíč je jen tady na serveru (proměnná prostředí od Supabase), nikdy v prohlížeči.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -47,17 +47,18 @@ Deno.serve(async (req) => {
     const heslo = String(b.heslo ?? "");
     const investor_id = (b.investor_id as string) || null;
     const klient_id = (b.klient_id as string) || null;
+    const partner_id = (b.partner_id as string) || null;
     if (!/^[a-z0-9.-]{3,30}$/.test(jmeno)) return odpoved(400, { ok: false, chyba: "Jméno: 3–30 znaků, malá písmena, číslice, tečka, pomlčka." });
     if (REZERVOVANA.includes(jmeno)) return odpoved(400, { ok: false, chyba: "Toto jméno nejde použít, zvol jiné." });
     if (heslo.length < 8) return odpoved(400, { ok: false, chyba: "Heslo musí mít aspoň 8 znaků." });
-    if (!investor_id && !klient_id) return odpoved(400, { ok: false, chyba: "Chybí investor nebo klient." });
+    if ([investor_id, klient_id, partner_id].filter(Boolean).length !== 1) return odpoved(400, { ok: false, chyba: "Vyber jednoho investora, klienta nebo partnera." });
     const { data: nov, error } = await sb.auth.admin.createUser({ email: `${jmeno}@${DOMENA}`, password: heslo, email_confirm: true });
     if (error || !nov.user) {
       const m = (error?.message ?? "").toLowerCase();
       return odpoved(400, { ok: false, chyba: m.includes("already") ? "Toto jméno už existuje." : `Účet nejde založit: ${error?.message}` });
     }
     // role je vždy „clen“ – admina tato funkce nikdy nevytvoří
-    const { error: e2 } = await sb.from("profily").insert({ user_id: nov.user.id, role: "clen", investor_id, klient_id, jmeno_uctu: jmeno });
+    const { error: e2 } = await sb.from("profily").insert({ user_id: nov.user.id, role: "clen", investor_id, klient_id, partner_id, jmeno_uctu: jmeno });
     if (e2) {
       await sb.auth.admin.deleteUser(nov.user.id);
       return odpoved(400, { ok: false, chyba: duplicita(e2.message) ?? e2.message });
@@ -93,7 +94,8 @@ Deno.serve(async (req) => {
     const zmena: Record<string, string> = {};
     if (b.investor_id) zmena.investor_id = String(b.investor_id);
     if (b.klient_id) zmena.klient_id = String(b.klient_id);
-    if (Object.keys(zmena).length !== 1) return odpoved(400, { ok: false, chyba: "Vyber jednoho investora nebo klienta." });
+    if (b.partner_id) zmena.partner_id = String(b.partner_id);
+    if (Object.keys(zmena).length !== 1) return odpoved(400, { ok: false, chyba: "Vyber jednoho investora, klienta nebo partnera." });
     const { error } = await sb.from("profily").update(zmena).eq("user_id", user_id);
     return error ? odpoved(400, { ok: false, chyba: duplicita(error.message) ?? error.message }) : odpoved(200, { ok: true });
   }

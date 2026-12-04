@@ -10,7 +10,7 @@ const byt = (id: string, p: Partial<Byt> = {}): Byt => ({
 
 describe("krok zpět", () => {
   it("najde poslední prodej podle bytu kupujícího a nedovolí vrátit starší, dokud jde řetěz dál", () => {
-    const db: DB = { historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], naklady: [], alokace: [], klienti: [], uvery: [], byty: [
+    const db: DB = { partneri: [], odmeny: [], historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], naklady: [], alokace: [], klienti: [], uvery: [], byty: [
       byt("FIRMA", { financovani: "investori", faze: "prodano", prodejni_cena: 1_100_000 }),
       byt("RICHTR", { klient_id: "R", kupni_cena: 1_100_000, faze: "prodano", prodejni_cena: 1_500_000, predchozi_id: "FIRMA", created_at: "2026-12-03T11:00:00Z" }),
       byt("SED", { klient_id: "S", kupni_cena: 1_500_000, predchozi_id: "RICHTR", created_at: "2026-12-03T12:00:00Z" }),
@@ -22,7 +22,7 @@ describe("krok zpět", () => {
   });
 
   it("vrácení obnoví prodávající byt a smaže byt kupujícího", async () => {
-    const db: DB = { historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], naklady: [], alokace: [], klienti: [], uvery: [], byty: [
+    const db: DB = { partneri: [], odmeny: [], historie: [], ukoly: [], nastaveni: [], investori: [], pohyby: [], naklady: [], alokace: [], klienti: [], uvery: [], byty: [
       byt("R", { klient_id: "R", faze: "prodano", prodejni_cena: 1_500_000, vyplata_klientovi: 200_000, stitky: ["prodáno: Sedláček"] }),
       byt("S", { klient_id: "S", kupni_cena: 1_500_000, predchozi_id: "R" }),
     ] };

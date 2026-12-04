@@ -1,6 +1,8 @@
 import type { Field } from "./FormDialog";
-import { BYT_FAZE, INVESTOR_FAZE, KLIENT_FAZE, UCEL_NAZEV, UVER_STAV, type Byt, type DB, type Investor, type Klient } from "@/lib/types";
-import { dnes } from "@/lib/calc";
+import { BYT_FAZE, INVESTOR_FAZE, KLIENT_FAZE, UCEL_NAZEV, UVER_STAV, type Byt, type DB, type Investor, type Klient, type Partner } from "@/lib/types";
+import { dnes, jmenoInvestora, jmenoKlienta, nazevBytu } from "@/lib/calc";
+import { castkaOdmeny } from "@/lib/partneri";
+import { kc, parseCastka } from "@/lib/format";
 
 export function vsechnyStitky(rows: { stitky: string[] }[]): string[] {
   const m = new Map<string, number>();
@@ -139,6 +141,56 @@ export function klientFields(db: DB): Field[] {
     { key: "faze", label: "Fáze", type: "select", options: KLIENT_FAZE.map((f) => ({ value: f.id, label: f.nazev, barva: f.barva })), help: "Úvěry (i víc) přidáš v detailu klienta." },
     { key: "stitky", label: "Štítky", type: "tags", navrhy: vsechnyStitky(db.klienti) },
     { key: "poznamky", label: "Poznámky", type: "textarea" },
+  ];
+}
+
+export const novyPartner = (): Partial<Partner> => ({ jmeno: "", prijmeni: "", stitky: [] });
+
+export function partnerFields(db: DB): Field[] {
+  return [
+    { key: "s1", type: "section", label: "Kdo to je" },
+    { key: "jmeno", label: "Jméno", type: "text", required: true },
+    { key: "prijmeni", label: "Příjmení", type: "text" },
+    { key: "nazev_firmy", label: "Firma", type: "text", placeholder: "na kterou se kupují byty / přes kterou fakturuje" },
+    { key: "ico", label: "IČO", type: "text" },
+    { key: "s2", type: "section", label: "Kontakt" },
+    { key: "telefon", label: "Telefon", type: "tel", placeholder: "+420…" },
+    { key: "email", label: "E-mail", type: "email" },
+    { key: "s3", type: "section", label: "Ostatní" },
+    { key: "stitky", label: "Štítky", type: "tags", navrhy: vsechnyStitky(db.partneri) },
+    { key: "poznamky", label: "Poznámky", type: "textarea", placeholder: "např. jakou odměnu má domluvenou" },
+  ];
+}
+
+/** Formulář odměny: za co (byt / přivedený člověk) a buď pevná částka, nebo % ze základu. */
+export function odmenaFields(db: DB, partnerId: string) {
+  const za = [
+    { value: "", label: "Nic konkrétního" },
+    ...db.byty.filter((b) => b.partner_id === partnerId).map((b) => ({ value: `byt:${b.id}`, label: `Byt: ${nazevBytu(b)}` })),
+    ...db.investori.filter((i) => i.partner_id === partnerId).map((i) => ({ value: `investor:${i.id}`, label: `Investor: ${jmenoInvestora(i)}` })),
+    ...db.klienti.filter((k) => k.partner_id === partnerId).map((k) => ({ value: `klient:${k.id}`, label: `Klient: ${jmenoKlienta(k)}` })),
+  ];
+  return (v: Record<string, unknown>): Field[] => [
+    { key: "popis", label: "Za co", type: "text", required: true, full: true, placeholder: "např. Nákup bytu Most na jeho firmu" },
+    { key: "za", label: "Obchod", type: "select", dropdown: true, options: za, help: "Byty a lidi k partnerovi přiřadíš v jeho detailu." },
+    { key: "datum", label: "Datum obchodu", type: "date" },
+    { key: "zpusob", label: "Jak se počítá", type: "select", options: [{ value: "castka", label: "Pevná částka" }, { value: "procento", label: "Procento" }] },
+    ...(v.zpusob === "procento"
+      ? ([
+          { key: "zaklad", label: "Základ", type: "money", required: true, help: "z čeho se % počítá (kupní cena, zisk…)" },
+          {
+            key: "procento", label: "Procento", type: "number", required: true, suffix: "%",
+            help: (() => {
+              const zaklad = parseCastka(String(v.zaklad ?? ""));
+              const procento = parseCastka(String(v.procento ?? ""));
+              return zaklad != null && procento != null ? `Odměna = ${kc(castkaOdmeny({ castka: 0, zaklad, procento }))}` : undefined;
+            })(),
+          },
+        ] as Field[])
+      : ([{ key: "castka", label: "Odměna", type: "money", required: true, velke: true }] as Field[])),
+    { key: "vyplaceno", label: "Už vyplaceno", type: "switch" },
+    ...(v.vyplaceno ? ([{ key: "datum_vyplaty", label: "Datum výplaty", type: "date" }] as Field[]) : []),
+    { key: "poznamka", label: "Poznámka (jen pro tebe)", type: "text", full: true, placeholder: "nepovinné" },
   ];
 }
 

@@ -1,4 +1,4 @@
-// Přístup do aplikace pro investora / klienta: založit účet, změnit heslo, zablokovat, smazat, náhled portálu.
+// Přístup do aplikace pro investora / klienta / partnera: založit účet, změnit heslo, zablokovat, smazat, náhled portálu.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Copy, Eye, KeyRound, Link2, Lock, RefreshCw, Trash2, Unlock, UserPlus } from "lucide-react";
@@ -12,7 +12,7 @@ import { nacistProfily, spravaUctu } from "@/lib/db";
 import { navrhJmena, platneJmeno, vygenerovatHeslo } from "@/lib/ucet";
 import type { Profil } from "@/lib/types";
 
-type Typ = "investor" | "klient";
+type Typ = "investor" | "klient" | "partner";
 const adresaAplikace = () => `${window.location.origin}${window.location.pathname}`;
 
 async function zkopirovat(text: string) {
@@ -58,9 +58,9 @@ export function PristupPanel({ typ, id, jmeno, prijmeni, className }: { typ: Typ
   }, []);
   useEffect(() => void nacist(), [nacist]);
 
-  const klic = typ === "investor" ? "investor_id" : "klient_id";
+  const klic = typ === "investor" ? "investor_id" : typ === "klient" ? "klient_id" : "partner_id";
   const ucet = profily?.find((p) => p[klic] === id) ?? null;
-  // účty, které mají jen druhou vazbu (stejný člověk může být investor i klient)
+  // účty bez téhle vazby (stejný člověk může být investor, klient i partner)
   const kPropojeni = profily?.filter((p) => p.role === "clen" && p[klic] == null) ?? [];
 
   const akce = async (co: Parameters<typeof spravaUctu>[0], data: Record<string, unknown>, hotovo: string) => {
@@ -103,7 +103,7 @@ export function PristupPanel({ typ, id, jmeno, prijmeni, className }: { typ: Typ
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">Zatím nemá účet. Po založení se přihlásí jménem a heslem a uvidí jen svoje peníze, byty a úkoly.</p>
+          <p className="text-sm text-muted-foreground">Zatím nemá účet. Po založení se přihlásí jménem a heslem a uvidí jen {typ === "partner" ? "svoje odměny, byty na svou firmu" : "svoje peníze, byty"} a úkoly.</p>
           {udaje && <Udaje {...udaje} onZavrit={() => setUdaje(null)} />}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => setZakladam(true)}><UserPlus className="size-4" /> Založit účet</Button>

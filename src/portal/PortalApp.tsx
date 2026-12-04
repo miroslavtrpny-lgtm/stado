@@ -1,4 +1,4 @@
-// Aplikace pro přihlášeného investora / klienta: jen jeho přehled a úkoly (data přes RPC, nic cizího).
+// Aplikace pro přihlášeného investora / klienta / partnera: jen jeho přehled a úkoly (data přes RPC, nic cizího).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HashRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { LayoutDashboard, ListChecks, LogOut } from "lucide-react";
@@ -7,17 +7,19 @@ import { Toaster } from "@/components/ui/sonner";
 import { Logo } from "@/components/Layout";
 import { Prazdne } from "@/components/common";
 import { mujProfil, nacistMojeData, nacistMojeUkoly, odevzdatUkol, odhlasit } from "@/lib/db";
-import type { PortalData } from "@/lib/portal";
+import { PRAZDNY_PORTAL, type PortalData } from "@/lib/portal";
+import { TipNaPlochu } from "@/components/TipNaPlochu";
 import type { Profil, Ukol } from "@/lib/types";
 import type { Osoba } from "@/lib/ukoly";
 import { cn } from "@/lib/utils";
 import { MujPrehled, jmenoClena } from "./MujPrehled";
 import { MojeUkoly } from "./MojeUkoly";
 
-export function osobyProfilu(p: Pick<Profil, "investor_id" | "klient_id">): Osoba[] {
+export function osobyProfilu(p: Pick<Profil, "investor_id" | "klient_id" | "partner_id">): Osoba[] {
   return [
     ...(p.investor_id ? [{ typ: "investor" as const, id: p.investor_id }] : []),
     ...(p.klient_id ? [{ typ: "klient" as const, id: p.klient_id }] : []),
+    ...(p.partner_id ? [{ typ: "partner" as const, id: p.partner_id }] : []),
   ];
 }
 
@@ -42,7 +44,7 @@ export default function PortalApp({ profil, onLogout }: { profil: Profil; onLogo
         if (!p || !p.aktivni) { setZablokovany(true); return; }
       }
       setZablokovany(false);
-      setData(d ?? { investor: null, klient: null, pohyby: [], uvery: [], byty: [] });
+      setData(d ?? PRAZDNY_PORTAL);
       setUkoly(u);
       setChyba(null);
       posledni.current = Date.now();
@@ -113,6 +115,7 @@ export default function PortalApp({ profil, onLogout }: { profil: Profil; onLogo
           </div>
         </header>
         <main className="mx-auto max-w-4xl px-4 pb-16 pt-5">
+          <TipNaPlochu />
           {zablokovany ? (
             <Prazdne>Účet je zablokovaný nebo už nemá přístup. Ozvi se správci. <button className="ml-1 text-primary underline" onClick={() => void odhlasitSe()}>Odhlásit</button></Prazdne>
           ) : chyba ? (

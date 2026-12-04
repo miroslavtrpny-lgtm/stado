@@ -32,6 +32,7 @@ export interface Investor {
   stitky: string[];
   poznamky: string | null;
   kun?: string | null; // vzhled koně v Dostizích
+  partner_id?: string | null; // kterého partnera přivedl
   created_at: string;
 }
 
@@ -68,6 +69,7 @@ export interface Byt {
   odhad_po_reko?: number | null; // odhad po rekonstrukci – platí, když je reko hotová / probíhá
   vyplata_klientovi?: number | null; // kolik ze zisku jde prodávajícímu klientovi (zbytek firmě); null = pravidlo 25/35 %
   vyplaceno_klientovi?: boolean | null; // klientovi už vyplaceno
+  partner_id?: string | null; // koupeno na firmu partnera
   predchozi_id?: string | null; // z jakého bytu (předchozí majitel) tento vznikl – řetěz prodejů
   prodejni_cena: number | null;
   datum_koupe: string | null;
@@ -117,6 +119,7 @@ export interface Klient {
   stitky: string[];
   poznamky: string | null;
   kun?: string | null; // vzhled koně v Dostizích
+  partner_id?: string | null; // kterého partnera přivedl
   created_at: string;
 }
 
@@ -172,7 +175,44 @@ export type Historie = HistorieProdej | HistorieFaze | HistorieNovy;
 
 export interface Nastaveni { id: string; klic: string; hodnota: string; created_at: string }
 
+// ---------- Partneři ----------
+
+/** Člověk / firma, se kterou spolupracujeme: kupují se na ni byty nebo nám dohazuje lidi – a bere za to odměnu. */
+export interface Partner {
+  id: string;
+  jmeno: string;
+  prijmeni: string;
+  nazev_firmy: string | null;
+  ico: string | null;
+  email: string | null;
+  telefon: string | null;
+  stitky: string[];
+  poznamky: string | null;
+  kun?: string | null;
+  created_at: string;
+}
+
+/** Odměna partnerovi za jeden obchod (byt / přivedeného člověka); částka pevně, nebo % ze základu. */
+export interface Odmena {
+  id: string;
+  partner_id: string;
+  popis: string;
+  byt_id: string | null;
+  investor_id: string | null;
+  klient_id: string | null;
+  zaklad: number | null; // z čeho se počítá % (např. zisk z bytu)
+  procento: number | null;
+  castka: number; // výsledná částka (u % dopočítaná)
+  datum: string | null;
+  vyplaceno: boolean;
+  datum_vyplaty: string | null;
+  poznamka: string | null;
+  created_at: string;
+}
+
 export interface DB {
+  partneri: Partner[];
+  odmeny: Odmena[];
   historie: Historie[];
   ukoly: Ukol[];
   nastaveni: Nastaveni[];
@@ -240,6 +280,7 @@ export interface Ukol {
   popis: string | null;
   investor_id: string | null;
   klient_id: string | null;
+  partner_id?: string | null;
   termin: string | null; // datum, nepovinné
   body: number;
   stav: UkolStav;
@@ -256,6 +297,7 @@ export interface Profil {
   role: "admin" | "clen";
   investor_id: string | null;
   klient_id: string | null;
+  partner_id?: string | null;
   jmeno_uctu: string;
   aktivni: boolean;
   created_at: string;

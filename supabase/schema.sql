@@ -174,3 +174,4 @@ revoke all on historie from anon;
 
 -- v1.6: viz supabase/v1.6-ucty.sql (účty, úkoly, role, RLS jen admin, RPC portálu)
 -- v1.6.2: viz supabase/v1.6.2-mazani.sql (smazání osoby s účtem → odpojit / smazat i přihlášení)
+-- v1.7: viz supabase/v1.7-partneri.sql (partneři, odměny, účty a úkoly partnerů)

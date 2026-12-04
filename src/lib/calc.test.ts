@@ -21,7 +21,7 @@ const alok = (byt_id: string, investor_id: string, castka: number, ucel: "byt" |
   ({ id: byt_id + investor_id + ucel, byt_id, investor_id, castka, ucel, datum: "2026-01-10", created_at: T });
 const naklad = (byt_id: string, castka: number): Naklad =>
   ({ id: byt_id + castka, byt_id, popis: "reko", castka, datum: null, dodavatel: null, created_at: T });
-const empty = (): DB => ({ investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [], historie: [], ukoly: [], nastaveni: [] });
+const empty = (): DB => ({ partneri: [], odmeny: [], investori: [], pohyby: [], byty: [], naklady: [], alokace: [], klienti: [], uvery: [], historie: [], ukoly: [], nastaveni: [] });
 
 describe("rozdělení zisku", () => {
   it("příklad z praxe: byt 1 mil., investor dal 100 tis., prodáno za 1,5 mil. → 50 tis.", () => {

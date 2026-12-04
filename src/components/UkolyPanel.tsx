@@ -16,7 +16,7 @@ export function UkolyPanel({ osoba, className }: { osoba: Osoba; className?: str
   const s = statistikaUkolu(db.ukoly, osoba, dnes());
   const poradi = { odevzdano: 0, vraceno: 1, otevreno: 2, splneno: 3 } as const;
   const moje = db.ukoly.filter((u) => patriOsobe(u, osoba)).sort((a, b) => poradi[a.stav] - poradi[b.stav] || (a.termin ?? "9999").localeCompare(b.termin ?? "9999"));
-  const preset = osoba.typ === "investor" ? { investor_id: osoba.id } : { klient_id: osoba.id };
+  const preset = osoba.typ === "investor" ? { investor_id: osoba.id } : osoba.typ === "klient" ? { klient_id: osoba.id } : { partner_id: osoba.id };
 
   return (
     <Panel

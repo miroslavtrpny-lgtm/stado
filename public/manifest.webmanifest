@@ -1,9 +1,18 @@
 {
+  "id": "./",
   "name": "Stádo",
   "short_name": "Stádo",
+  "description": "Investoři, klienti, partneři, úkoly a pořadí",
+  "lang": "cs",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f1412",
-  "theme_color": "#0f5132",
-  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "background_color": "#0f3d2e",
+  "theme_color": "#0f3d2e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
 }
