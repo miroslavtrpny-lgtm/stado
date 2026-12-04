@@ -11,6 +11,8 @@ import { FormDialog } from "@/components/FormDialog";
 import { investorFields, ocistit, pohybFields } from "@/components/forms";
 import { AlokaceDialog } from "@/components/AlokaceDialog";
 import { cn } from "@/lib/utils";
+import { UkolyPanel } from "@/components/UkolyPanel";
+import { PristupPanel } from "@/components/PristupPanel";
 
 const POHYB_NAZEV: Record<Pohyb["typ"], string> = { vklad: "Vklad", vyber: "Výběr kapitálu", vyplata: "Výplata zisku" };
 
@@ -127,6 +129,13 @@ export default function InvestorDetail() {
           </ul>
         )}
       </Panel>
+
+      {!inv.je_firma && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+          <UkolyPanel className="lg:col-span-3" osoba={{ typ: "investor", id: inv.id }} />
+          <PristupPanel className="lg:col-span-2" typ="investor" id={inv.id} jmeno={inv.typ === "po" ? (inv.nazev_firmy ?? "") : inv.jmeno} prijmeni={inv.typ === "po" ? "" : inv.prijmeni} />
+        </div>
+      )}
 
       <FormDialog open={edit} onOpenChange={setEdit} title="Upravit investora" wide fields={investorFields(db)} initial={{ ...inv }}
         onSubmit={(v) => upravit("investori", inv.id, ocistit<Investor>(v))} />

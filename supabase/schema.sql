@@ -171,3 +171,5 @@ drop policy if exists "prihlaseny" on historie;
 create policy "prihlaseny" on historie for all to authenticated using (true) with check (true);
 grant select, insert, update, delete on historie to authenticated;
 revoke all on historie from anon;
+
+-- v1.6: viz supabase/v1.6-ucty.sql (účty, úkoly, role, RLS jen admin, RPC portálu)

@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Building2, KanbanSquare, LayoutDashboard, LogOut, RotateCcw, Users, Landmark, Trophy, ArrowLeftRight } from "lucide-react";
+import { Building2, KanbanSquare, LayoutDashboard, LogOut, RotateCcw, Users, Landmark, Trophy, ArrowLeftRight, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DEMO, odhlasit, resetDemo } from "@/lib/db";
 import { useStore } from "@/lib/store";
@@ -11,7 +11,8 @@ const NAV = [
   { to: "/investori", label: "Investoři", icon: Users },
   { to: "/byty", label: "Byty", icon: Building2, jenPc: true },
   { to: "/klienti", label: "Úvěroví klienti", short: "Klienti", icon: Landmark },
-  { to: "/dostihy", label: "Dostihy", icon: Trophy },
+  { to: "/ukoly", label: "Úkoly", icon: ListChecks },
+  { to: "/dostihy", label: "Dostihy", icon: Trophy, jenPc: true },
 ];
 
 export function Logo() {

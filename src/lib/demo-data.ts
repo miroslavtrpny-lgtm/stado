@@ -70,6 +70,8 @@ export function demoData(): DB {
 
   return {
     historie: [],
+    ukoly: [],
+    nastaveni: [],
     uvery,
     investori: [firma, novak, dvorak, kral, svoboda, invest],
     pohyby,

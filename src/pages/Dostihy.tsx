@@ -3,8 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RotateCcw } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { investorStav, jmenoInvestora, jmenoKlienta, klientStav, type InvestorStav } from "@/lib/calc";
-import { kc, kcKratce, pct } from "@/lib/format";
+import { dnes, investorStav, jmenoInvestora, jmenoKlienta, klientStav, type InvestorStav } from "@/lib/calc";
+import { kc, kcKratce, parseCastka, pct } from "@/lib/format";
+import { skore, statistikaUkolu, ziskProFirmu, type Osoba } from "@/lib/ukoly";
+import { Input } from "@/components/ui/input";
 import { PageHeader, Prazdne } from "@/components/common";
 import { Kun, SKINY, skinPro } from "@/components/Kun";
 import { Button } from "@/components/ui/button";
@@ -13,11 +15,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-type Metrika = "ziskCelkem" | "zisk" | "vynos" | "roi" | "kapital" | "vklady";
+type Metrika = "skore" | "body" | "spolehlivost" | "ziskFirme" | "ziskCelkem" | "zisk" | "vynos" | "roi" | "kapital" | "vklady";
+
+/** Úkoly a zisk pro firmu jednoho člověka (stejné pro investora i klienta). */
+interface Extra { body: number; spolehlivost: number | null; ziskFirme: number; skore: number }
+const bodu = (n: number) => `${n.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} b.`;
+const KC_ZA_BOD = 10_000;
 
 type KlientStav = ReturnType<typeof klientStav>;
 
-const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: InvestorStav) => number | null; klient: (s: KlientStav) => number | null; format: (n: number) => string; procenta?: boolean }> = {
+const METRIKY: Record<Metrika, { nazev: string; popis: string; hodnota: (s: InvestorStav, x: Extra) => number | null; klient: (s: KlientStav, x: Extra) => number | null; format: (n: number) => string; procenta?: boolean }> = {
+  skore: { nazev: "Celkové skóre", popis: "body za úkoly + zisk, který člověk přinesl firmě, přepočtený na body", hodnota: (_, x) => x.skore, klient: (_, x) => x.skore, format: bodu },
+  body: { nazev: "Body za úkoly", popis: "součet bodů za potvrzené úkoly (dřív = víc, po termínu méně)", hodnota: (_, x) => x.body, klient: (_, x) => x.body, format: bodu },
+  spolehlivost: { nazev: "Spolehlivost", popis: "kolik úkolů odevzdal včas (počítají se i otevřené po termínu)", hodnota: (_, x) => x.spolehlivost, klient: (_, x) => x.spolehlivost, format: (n) => pct(n, 0), procenta: true },
+  ziskFirme: { nazev: "Zisk pro firmu", popis: "skutečný zisk firmy z prodaných bytů, který tenhle člověk přinesl", hodnota: (_, x) => x.ziskFirme, klient: (_, x) => x.ziskFirme, format: kc },
   ziskCelkem: { nazev: "Zisk vč. rozjetých bytů", popis: "skutečný zisk + odhad z bytů, které ještě běží (u klienta jeho část po našem poplatku)", hodnota: (s) => s.realizovanyZisk + s.ocekavanyZisk, klient: (s) => s.ziskKlienta + s.ocekavanyZiskKlienta, format: kc },
   zisk: { nazev: "Skutečný zisk", popis: "jen z prodaných bytů", hodnota: (s) => s.realizovanyZisk, klient: (s) => s.ziskKlienta, format: kc },
   vynos: { nazev: "Výnos p.a.", popis: "skutečný roční výnos investora (klienti tu nemají data)", hodnota: (s) => s.vynosPa, klient: () => null, format: (n) => pct(n), procenta: true },
@@ -43,9 +54,28 @@ const MEDAILE = ["🥇", "🥈", "🥉"];
 const NAKLON = 54; // úhel kamery (stupně)
 const DOBA = 3200; // délka závodu v ms
 
+/** „1 bod = … Kč“ – kolik korun zisku pro firmu odpovídá jednomu bodu za úkoly. */
+function KcZaBod({ hodnota, onUlozit }: { hodnota: number; onUlozit: (n: number) => Promise<void> }) {
+  const [text, setText] = useState(String(hodnota));
+  useEffect(() => setText(String(hodnota)), [hodnota]);
+  const ulozit = () => {
+    const n = parseCastka(text);
+    if (n == null || n <= 0) { setText(String(hodnota)); return; }
+    if (n !== hodnota) void onUlozit(Math.round(n));
+  };
+  return (
+    <label className="flex items-center gap-1.5 text-sm">
+      1 bod =
+      <Input value={text} onChange={(e) => setText(e.target.value)} onBlur={ulozit} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+        className="num h-8 w-24" inputMode="numeric" aria-label="Kolik Kč zisku pro firmu je jeden bod" />
+      Kč zisku
+    </label>
+  );
+}
+
 export default function Dostihy() {
-  const { db, nacita, upravit } = useStore();
-  const [metrika, setMetrika] = useState<Metrika>("ziskCelkem");
+  const { db, nacita, upravit, vlozit } = useStore();
+  const [metrika, setMetrika] = useState<Metrika>("skore");
   const [sFirmou, setSFirmou] = useState(false);
   const [sKlienty, setSKlienty] = useState(true);
   const [start, setStart] = useState(0);
@@ -60,18 +90,27 @@ export default function Dostihy() {
   }, []);
 
   const m = METRIKY[metrika];
+  const nastaveniBodu = db.nastaveni.find((n) => n.klic === "kc_za_bod");
+  const kcZaBod = Number(nastaveniBodu?.hodnota) > 0 ? Number(nastaveniBodu!.hodnota) : KC_ZA_BOD;
   const zavodnici = useMemo<Zavodnik[]>(() => {
+    const zisky = ziskProFirmu(db);
+    const d = dnes();
+    const extra = (o: Osoba): Extra => {
+      const st = statistikaUkolu(db.ukoly, o, d);
+      const ziskFirme = zisky.get(`${o.typ}:${o.id}`) ?? 0;
+      return { body: st.body, spolehlivost: st.spolehlivost, ziskFirme, skore: skore(st.body, ziskFirme, kcZaBod) };
+    };
     const inv = db.investori
       .filter((i) => i.faze !== "ukonceno" && (sFirmou || !i.je_firma))
-      .map((i) => ({ id: i.id, tabulka: "investori" as const, jmeno: jmenoInvestora(i), odkaz: `/investori/${i.id}`, created_at: i.created_at, kun: i.kun, h: m.hodnota(investorStav(i, db)) }));
+      .map((i) => ({ id: i.id, tabulka: "investori" as const, jmeno: jmenoInvestora(i), odkaz: `/investori/${i.id}`, created_at: i.created_at, kun: i.kun, h: m.hodnota(investorStav(i, db), extra({ typ: "investor", id: i.id })) }));
     const kl = sKlienty
-      ? db.klienti.map((k) => ({ id: k.id, tabulka: "klienti" as const, jmeno: jmenoKlienta(k), odkaz: `/klienti/${k.id}`, created_at: k.created_at, kun: k.kun, h: m.klient(klientStav(k, db)) }))
+      ? db.klienti.map((k) => ({ id: k.id, tabulka: "klienti" as const, jmeno: jmenoKlienta(k), odkaz: `/klienti/${k.id}`, created_at: k.created_at, kun: k.kun, h: m.klient(klientStav(k, db), extra({ typ: "klient", id: k.id })) }))
       : [];
     return [...inv, ...kl]
       .sort((a, b) => a.created_at.localeCompare(b.created_at))
       .map((z, idx) => ({ ...z, dres: DRESY[idx % DRESY.length], skin: skinPro(z.id, z.kun) }))
       .sort((a, b) => (b.h ?? -Infinity) - (a.h ?? -Infinity));
-  }, [db, m, sFirmou, sKlienty]);
+  }, [db, m, sFirmou, sKlienty, kcZaBod]);
 
   // dráhy podle pořadí v evidenci (ať kůň neskáče mezi dráhami při změně ukazatele)
   const drahy = useMemo(() => [...zavodnici].sort((a, b) => a.created_at.localeCompare(b.created_at)), [zavodnici]);
@@ -121,6 +160,10 @@ export default function Dostihy() {
         </Select>
         <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sKlienty} onCheckedChange={setSKlienty} /> Úvěroví klienti</label>
         <label className="flex cursor-pointer items-center gap-2 text-sm"><Switch checked={sFirmou} onCheckedChange={setSFirmou} /> Firma</label>
+        {metrika === "skore" && <KcZaBod hodnota={kcZaBod} onUlozit={async (n) => {
+          if (nastaveniBodu) await upravit("nastaveni", nastaveniBodu.id, { hodnota: String(n) });
+          else await vlozit("nastaveni", { klic: "kc_za_bod", hodnota: String(n) });
+        }} />}
         <span className="text-xs text-muted-foreground">{m.popis}</span>
       </div>
 
@@ -249,7 +292,7 @@ export default function Dostihy() {
           {zavodnici.length > 1 && zavodnici[0].h != null && zavodnici[1].h != null && (
             <p className="text-sm text-muted-foreground">
               Vede <span className="font-semibold text-foreground">{zavodnici[0].jmeno}</span> o{" "}
-              {m.procenta ? pct(zavodnici[0].h! - zavodnici[1].h!) : kcKratce(zavodnici[0].h! - zavodnici[1].h!)} před{" "}
+              {m.procenta ? pct(zavodnici[0].h! - zavodnici[1].h!) : m.format === kc ? kcKratce(zavodnici[0].h! - zavodnici[1].h!) : m.format(zavodnici[0].h! - zavodnici[1].h!)} před{" "}
               <span className="font-semibold text-foreground">{zavodnici[1].jmeno}</span>.
             </p>
           )}

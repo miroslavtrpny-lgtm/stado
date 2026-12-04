@@ -170,8 +170,12 @@ export interface HistorieNovy {
 }
 export type Historie = HistorieProdej | HistorieFaze | HistorieNovy;
 
+export interface Nastaveni { id: string; klic: string; hodnota: string; created_at: string }
+
 export interface DB {
   historie: Historie[];
+  ukoly: Ukol[];
+  nastaveni: Nastaveni[];
   investori: Investor[];
   pohyby: Pohyb[];
   byty: Byt[];
@@ -223,4 +227,36 @@ export function barvaStitku(text: string): string {
   let h = 0;
   for (const ch of text.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return STITEK_BARVY[h % STITEK_BARVY.length];
+}
+
+
+// ---------- Účty a úkoly ----------
+
+export type UkolStav = "otevreno" | "odevzdano" | "splneno" | "vraceno";
+
+export interface Ukol {
+  id: string;
+  nazev: string;
+  popis: string | null;
+  investor_id: string | null;
+  klient_id: string | null;
+  termin: string | null; // datum, nepovinné
+  body: number;
+  stav: UkolStav;
+  odevzdano_at: string | null;
+  poznamka_resitele: string | null;
+  potvrzeno_at: string | null;
+  ziskane_body: number | null;
+  poznamka_admina: string | null;
+  created_at: string;
+}
+
+export interface Profil {
+  user_id: string;
+  role: "admin" | "clen";
+  investor_id: string | null;
+  klient_id: string | null;
+  jmeno_uctu: string;
+  aktivni: boolean;
+  created_at: string;
 }

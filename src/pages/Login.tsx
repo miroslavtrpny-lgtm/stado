@@ -31,8 +31,8 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="email">E-mail</Label>
-          <Input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <Label htmlFor="email">E-mail nebo uživatelské jméno</Label>
+          <Input id="email" type="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="heslo">Heslo</Label>

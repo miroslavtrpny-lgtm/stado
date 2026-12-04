@@ -12,6 +12,8 @@ import { NovyBytDialog } from "@/components/NovyBytDialog";
 import { bytFields, klientFields, novyByt, ocistit, uverFields } from "@/components/forms";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { UkolyPanel } from "@/components/UkolyPanel";
+import { PristupPanel } from "@/components/PristupPanel";
 
 export default function KlientDetail() {
   const { id } = useParams();
@@ -136,6 +138,11 @@ export default function KlientDetail() {
           <Radek label="Datum narození">{k.datum_narozeni ? datum(k.datum_narozeni) : null}</Radek>
           {k.poznamky && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{k.poznamky}</p>}
         </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 [&>*]:min-w-0">
+        <UkolyPanel className="lg:col-span-3" osoba={{ typ: "klient", id: k.id }} />
+        <PristupPanel className="lg:col-span-2" typ="klient" id={k.id} jmeno={k.jmeno} prijmeni={k.prijmeni} />
       </div>
 
       <FormDialog open={edit} onOpenChange={setEdit} title="Upravit klienta" wide fields={klientFields(db)} initial={{ ...k }}
