@@ -8,7 +8,7 @@ import { Potvrdit } from "@/components/common";
 import { FormDialog } from "@/components/FormDialog";
 import { UkolDialog, jmenoOsoby } from "@/components/UkolDialog";
 import { useStore } from "@/lib/store";
-import { dnes } from "@/lib/calc";
+import { denPraha, dnes } from "@/lib/calc";
 import { datum } from "@/lib/format";
 import { STAV_UKOLU, bodyZaUkol, vcas } from "@/lib/ukoly";
 import type { Ukol } from "@/lib/types";
@@ -45,7 +45,7 @@ export function UkolKarta({ u, skrytKomu }: { u: Ukol; skrytKomu?: boolean }) {
             <span className="num">
               {u.stav === "splneno" ? `${u.ziskane_body ?? 0} b. získáno` : navrhBodu != null ? `${navrhBodu} b. po potvrzení (z ${u.body})` : `${u.body} b.`}
             </span>
-            {u.odevzdano_at && <span>odevzdáno {datum(u.odevzdano_at.slice(0, 10))}{u.termin && !vcas(u) ? " · pozdě" : ""}</span>}
+            {u.odevzdano_at && <span>odevzdáno {datum(denPraha(u.odevzdano_at))}{u.termin && !vcas(u) ? " · pozdě" : ""}</span>}
           </div>
           {u.popis && <p className="mt-1.5 whitespace-pre-wrap text-sm text-muted-foreground">{u.popis}</p>}
           {u.poznamka_resitele && (

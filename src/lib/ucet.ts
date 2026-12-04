@@ -6,7 +6,13 @@ export function naEmail(vstup: string): string {
   return t.includes("@") ? t : `${t.toLowerCase()}@${DOMENA_UCTU}`;
 }
 
-export const platneJmeno = (jmeno: string) => /^[a-z0-9.-]{3,30}$/.test(jmeno.trim().toLowerCase()) && !/\s/.test(jmeno.trim());
+/** Jména, která má jen správce (stejný seznam je v Edge Function sprava-uctu). */
+export const REZERVOVANA_JMENA = ["admin", "administrator", "spravce", "root"];
+
+export const platneJmeno = (jmeno: string) => {
+  const j = jmeno.trim().toLowerCase();
+  return /^[a-z0-9.-]{3,30}$/.test(j) && !/\s/.test(jmeno.trim()) && !REZERVOVANA_JMENA.includes(j);
+};
 
 export function vygenerovatHeslo(): string {
   const znaky = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";

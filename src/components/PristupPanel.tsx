@@ -169,7 +169,7 @@ function ZalozitDialog({ open, onOpenChange, navrh, onZalozit }: { open: boolean
   const odeslat = async (e: React.FormEvent) => {
     e.preventDefault();
     const j = jmeno.trim().toLowerCase();
-    if (!platneJmeno(j)) return setChyba("Jméno: 3–30 znaků, jen malá písmena bez diakritiky, číslice, tečka nebo pomlčka.");
+    if (!platneJmeno(j)) return setChyba("Jméno: 3–30 znaků, jen malá písmena bez diakritiky, číslice, tečka nebo pomlčka (ne „admin“).");
     if (heslo.length < 8) return setChyba("Heslo musí mít aspoň 8 znaků.");
     setUkladam(true);
     const ok = await onZalozit(j, heslo);

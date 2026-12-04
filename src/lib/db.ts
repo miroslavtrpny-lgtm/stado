@@ -100,6 +100,13 @@ export async function smazat(t: Tabulka, id: string): Promise<void> {
       d.pohyby = d.pohyby.filter((p) => p.investor_id !== id);
       d.alokace = d.alokace.filter((a) => a.investor_id !== id);
     }
+    // účty jako v databázi (v1.6.2): druhá vazba zůstane, jinak se účet smaže
+    if (t === "investori" || t === "klienti") {
+      const k = t === "investori" ? "investor_id" : "klient_id";
+      const jina = t === "investori" ? "klient_id" : "investor_id";
+      d.ukoly = d.ukoly.filter((u) => u[k] !== id);
+      ulozDemoUcty(demoUcty().filter((u) => u[k] !== id || u[jina]).map((u) => (u[k] === id ? { ...u, [k]: null } : u)));
+    }
     if (t === "byty") {
       d.naklady = d.naklady.filter((n) => n.byt_id !== id);
       d.alokace = d.alokace.filter((a) => a.byt_id !== id);
@@ -210,14 +217,16 @@ export async function nacistProfily(): Promise<Profil[]> {
 
 // ---------- Portál (člen čte jen přes RPC) ----------
 
-export async function nacistMojeData(): Promise<PortalData> {
+/** Data přihlášeného člena; null = zablokovaný účet nebo bez vazby (stejně jako RPC moje_data). */
+export async function nacistMojeData(): Promise<PortalData | null> {
   if (!supabase) {
     const p = await mujProfil();
-    return portalZDb(lsLoad(), p?.investor_id ?? null, p?.klient_id ?? null);
+    if (!p || !p.aktivni || (!p.investor_id && !p.klient_id)) return null;
+    return portalZDb(lsLoad(), p.investor_id, p.klient_id);
   }
   const { data, error } = await supabase.rpc("moje_data");
   if (error) throw error;
-  return data as PortalData;
+  return (data as PortalData | null) ?? null;
 }
 
 export async function nacistMojeUkoly(): Promise<Ukol[]> {

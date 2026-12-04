@@ -1,8 +1,8 @@
 // Úkoly: body za splnění, spolehlivost, zisk pro firmu po lidech a celkové skóre (čisté funkce).
-import { bytRozdeleni, dnyMezi, jeAktivni, klientskyFlip, nasledovnik } from "./calc";
+import { bytRozdeleni, denPraha, dnyMezi, jeAktivni, klientskyFlip, nasledovnik } from "./calc";
 import type { DB, Ukol } from "./types";
 
-const den = (iso: string) => iso.slice(0, 10);
+const den = (iso: string) => denPraha(iso); // termín platí do půlnoci pražského času
 
 /** Odevzdáno nejpozději v den termínu (bez termínu = vždy včas). */
 export function vcas(u: Pick<Ukol, "termin" | "odevzdano_at">): boolean {

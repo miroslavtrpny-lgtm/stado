@@ -7,8 +7,15 @@ const fmtDatum = (d: string) => d.split("-").reverse().map(Number).join(". ");
 export const POPLATEK_KLIENT = 0.25; // klient si kupce našel sám
 export const POPLATEK_KLIENT_KUPEC = 0.35; // kupce našla firma
 
+const PRAHA = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Kalendářní den v Praze (YYYY-MM-DD) pro okamžik – po půlnoci SEČ/SELČ je už další den. */
+export function denPraha(okamzik: string | Date): string {
+  return PRAHA.format(typeof okamzik === "string" ? new Date(okamzik) : okamzik);
+}
+
 export function dnes(): string {
-  return new Date().toISOString().slice(0, 10);
+  return denPraha(new Date());
 }
 
 export function dnyMezi(od: string, do_: string): number {
@@ -193,7 +200,7 @@ export function investorStav(inv: Investor, db: DB, ke_dni = dnes()) {
   const vynosPa = vklady > 0 && roky >= 0.25 ? realizovanyZisk / vklady / roky : null;
 
   // poslední pohyb kapitálu (vklad nebo alokace) – pro hlídání nevyužitých peněz
-  const posledni = [...pohyby.map((p) => p.datum), ...moje.map((a) => a.datum ?? a.created_at.slice(0, 10))].sort().pop() ?? null;
+  const posledni = [...pohyby.map((p) => p.datum), ...moje.map((a) => a.datum ?? denPraha(a.created_at))].sort().pop() ?? null;
 
   return {
     vklady, vybery, vyplaty, realizovanyZisk, ocekavanyZisk, kapital,
@@ -704,13 +711,13 @@ export function udalostiBytu(db: DB, b: Byt): Udalost[] {
   const retez = retezBytu(db, b);
   retez.forEach((r, i) => {
     if (i === 0)
-      out.push({ datum: r.datum_koupe ?? r.created_at.slice(0, 10), typ: "koupe", bytId: r.id, text: `Koupě: ${kdo(r)} za ${kcT(r.kupni_cena ?? 0)}`, detail: r.ostatni_naklady ? `+ poplatky ${kcT(r.ostatni_naklady)}` : undefined });
+      out.push({ datum: r.datum_koupe ?? denPraha(r.created_at), typ: "koupe", bytId: r.id, text: `Koupě: ${kdo(r)} za ${kcT(r.kupni_cena ?? 0)}`, detail: r.ostatni_naklady ? `+ poplatky ${kcT(r.ostatni_naklady)}` : undefined });
     for (const n of db.naklady.filter((x) => x.byt_id === r.id))
-      out.push({ datum: n.datum ?? r.created_at.slice(0, 10), typ: "reko", bytId: r.id, text: `Rekonstrukce: ${n.popis} – ${kcT(n.castka)}`, detail: n.dodavatel ?? undefined });
+      out.push({ datum: n.datum ?? denPraha(r.created_at), typ: "reko", bytId: r.id, text: `Rekonstrukce: ${n.popis} – ${kcT(n.castka)}`, detail: n.dodavatel ?? undefined });
     for (const h of db.historie ?? [])
       if (h.typ === "faze" && h.data.byt_id === r.id) {
         const z = h.data.z, na = h.data.na;
-        out.push({ datum: h.created_at.slice(0, 10), typ: "faze", bytId: r.id, text: `Fáze: ${fazeNazev(z)} → ${fazeNazev(na)}` });
+        out.push({ datum: denPraha(h.created_at), typ: "faze", bytId: r.id, text: `Fáze: ${fazeNazev(z)} → ${fazeNazev(na)}` });
       }
     if (r.faze === "prodano" && r.prodejni_cena != null) {
       const dalsi = retez[i + 1];
@@ -724,7 +731,7 @@ export function udalostiBytu(db: DB, b: Byt): Udalost[] {
         const rz = bytRozdeleni(r, db);
         detail = rz.radky.length ? `zisk ${kcT(z)}: firma ${kcT(rz.firmaZisk ?? 0)}, investoři ${kcT(z - (rz.firmaZisk ?? 0))}` : `marže firmy ${kcT(z)}`;
       }
-      out.push({ datum: r.datum_prodeje ?? (dalsi?.datum_koupe ?? dalsi?.created_at.slice(0, 10) ?? r.created_at.slice(0, 10)), typ: "prodej", bytId: r.id, text: `Prodej: ${kdo(r)} → ${komu} za ${kcT(r.prodejni_cena)}`, detail });
+      out.push({ datum: r.datum_prodeje ?? (dalsi?.datum_koupe ?? (dalsi ? denPraha(dalsi.created_at) : undefined) ?? denPraha(r.created_at)), typ: "prodej", bytId: r.id, text: `Prodej: ${kdo(r)} → ${komu} za ${kcT(r.prodejni_cena)}`, detail });
     }
   });
   const poradi = { koupe: 0, reko: 1, faze: 2, prodej: 3 };

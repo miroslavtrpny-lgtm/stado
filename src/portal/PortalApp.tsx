@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Logo } from "@/components/Layout";
 import { Prazdne } from "@/components/common";
-import { nacistMojeData, nacistMojeUkoly, odevzdatUkol, odhlasit } from "@/lib/db";
+import { mujProfil, nacistMojeData, nacistMojeUkoly, odevzdatUkol, odhlasit } from "@/lib/db";
 import type { PortalData } from "@/lib/portal";
 import type { Profil, Ukol } from "@/lib/types";
 import type { Osoba } from "@/lib/ukoly";
@@ -25,6 +25,7 @@ export default function PortalApp({ profil, onLogout }: { profil: Profil; onLogo
   const [data, setData] = useState<PortalData | null>(null);
   const [ukoly, setUkoly] = useState<Ukol[]>([]);
   const [chyba, setChyba] = useState<string | null>(null);
+  const [zablokovany, setZablokovany] = useState(false);
   const posledni = useRef(0);
 
   const odhlasitSe = useCallback(async () => {
@@ -35,6 +36,12 @@ export default function PortalApp({ profil, onLogout }: { profil: Profil; onLogo
   const nacist = useCallback(async () => {
     try {
       const [d, u] = await Promise.all([nacistMojeData(), nacistMojeUkoly()]);
+      // prázdná odpověď = účet mezitím zablokovaný nebo odpojený
+      if (!d) {
+        const p = await mujProfil();
+        if (!p || !p.aktivni) { setZablokovany(true); return; }
+      }
+      setZablokovany(false);
       setData(d ?? { investor: null, klient: null, pohyby: [], uvery: [], byty: [] });
       setUkoly(u);
       setChyba(null);
@@ -106,7 +113,9 @@ export default function PortalApp({ profil, onLogout }: { profil: Profil; onLogo
           </div>
         </header>
         <main className="mx-auto max-w-4xl px-4 pb-16 pt-5">
-          {chyba ? (
+          {zablokovany ? (
+            <Prazdne>Účet je zablokovaný nebo už nemá přístup. Ozvi se správci. <button className="ml-1 text-primary underline" onClick={() => void odhlasitSe()}>Odhlásit</button></Prazdne>
+          ) : chyba ? (
             <Prazdne>{chyba} <button className="ml-1 text-primary underline" onClick={() => void nacist()}>Zkusit znovu</button></Prazdne>
           ) : !data ? (
             <div className="p-8 text-sm text-muted-foreground">Načítám…</div>

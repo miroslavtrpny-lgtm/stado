@@ -173,3 +173,4 @@ grant select, insert, update, delete on historie to authenticated;
 revoke all on historie from anon;
 
 -- v1.6: viz supabase/v1.6-ucty.sql (účty, úkoly, role, RLS jen admin, RPC portálu)
+-- v1.6.2: viz supabase/v1.6.2-mazani.sql (smazání osoby s účtem → odpojit / smazat i přihlášení)

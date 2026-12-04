@@ -98,3 +98,7 @@ describe("portál neposílá interní poznámky k penězům a úvěrům", () => 
     expect(p.pohyby[0].castka).toBe(100);
   });
 });
+
+describe("rezervovaná jména", () => {
+  it("admin nejde použít pro člena", () => expect(platneJmeno("Admin")).toBe(false));
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bodyZaUkol, filtrUkolu, skore, souhrnUkolu, statistikaUkolu, vcas, ziskProFirmu } from "./ukoly";
-import { ziskFirmy } from "./calc";
+import { denPraha, ziskFirmy } from "./calc";
 import type { Alokace, Byt, DB, Ukol } from "./types";
 
 const T = "2026-12-01T00:00:00Z";
@@ -110,4 +110,18 @@ describe("souhrn úkolů přes obě vazby", () => {
 describe("pokuta po termínu bez chyb zaokrouhlení", () => {
   it("25 b., 7 dní po termínu → 8 (ne 7)", () => expect(bodyZaUkol({ body: 25, termin: "2026-12-10", odevzdano_at: "2026-12-17T08:00:00Z" })).toBe(8));
   it("5 b., 9 dní po termínu → 1 (ne 0)", () => expect(bodyZaUkol({ body: 5, termin: "2026-12-10", odevzdano_at: "2026-12-19T08:00:00Z" })).toBe(1));
+});
+
+describe("termín podle pražského času", () => {
+  it("odevzdáno 0:30 v Praze den po termínu = pozdě", () => {
+    const u = { body: 10, termin: "2026-12-10", odevzdano_at: "2026-12-10T23:30:00Z" }; // 11. 12. 0:30 SEČ
+    expect(vcas(u)).toBe(false);
+    expect(bodyZaUkol(u)).toBe(9);
+  });
+  it("odevzdáno 23:30 v Praze v den termínu = včas", () => {
+    const u = { body: 10, termin: "2026-12-10", odevzdano_at: "2026-12-10T22:30:00Z" };
+    expect(vcas(u)).toBe(true);
+    expect(bodyZaUkol(u)).toBe(10);
+  });
+  it("letní čas", () => expect(denPraha("2026-07-01T22:30:00Z")).toBe("2026-07-02"));
 });
