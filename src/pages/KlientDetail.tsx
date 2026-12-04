@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { UkolyPanel } from "@/components/UkolyPanel";
 import { PristupPanel } from "@/components/PristupPanel";
 import { PartnerRadek } from "@/components/PartnerRadek";
+import { RadekAkce } from "@/components/RadekAkce";
 
 export default function KlientDetail() {
   const { id } = useParams();
@@ -80,7 +81,7 @@ export default function KlientDetail() {
                       {UVER_STAV.map((x) => <SelectItem key={x.id} value={x.id}><span className="inline-block size-2 rounded-full" style={{ background: x.barva }} /> {x.nazev}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <button onClick={() => smazat("uvery", u.id)} className="p-1 text-muted-foreground hover:text-bad" aria-label="Smazat úvěr"><Trash2 className="size-3.5" /></button>
+                  <RadekAkce co="úvěr" popis={`${kc(u.castka)}${u.banka ? ` · ${u.banka}` : ""}.`} onUpravit={() => setUver(u)} onSmazat={() => void smazat("uvery", u.id)} />
                 </li>
               );
             })}

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { UkolyPanel } from "@/components/UkolyPanel";
 import { PristupPanel } from "@/components/PristupPanel";
 import { PartnerRadek } from "@/components/PartnerRadek";
+import { RadekAkce } from "@/components/RadekAkce";
 
 const POHYB_NAZEV: Record<Pohyb["typ"], string> = { vklad: "Vklad", vyber: "Výběr kapitálu", vyplata: "Výplata zisku" };
 
@@ -125,7 +126,8 @@ export default function InvestorDetail() {
                   <div className="truncate text-xs text-muted-foreground">{datum(p.datum)}{p.poznamka ? ` · ${p.poznamka}` : ""}</div>
                 </button>
                 <span className={cn("num font-medium", p.typ === "vklad" ? "text-good" : "")}>{p.typ === "vklad" ? "+" : "−"}{kc(p.castka)}</span>
-                <button onClick={() => smazat("pohyby", p.id)} className="p-1 text-muted-foreground hover:text-bad" aria-label="Smazat pohyb"><Trash2 className="size-3.5" /></button>
+                <RadekAkce co="pohyb" popis={`${POHYB_NAZEV[p.typ]} ${kc(p.castka)} z ${datum(p.datum)}. Kapitál investora se přepočítá.`}
+                  onUpravit={() => setPohyb(p)} onSmazat={() => void smazat("pohyby", p.id)} />
               </li>
             ))}
           </ul>

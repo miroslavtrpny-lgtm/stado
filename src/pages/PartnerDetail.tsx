@@ -14,6 +14,7 @@ import { ocistit, odmenaFields, partnerFields } from "@/components/forms";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { UkolyPanel } from "@/components/UkolyPanel";
 import { PristupPanel } from "@/components/PristupPanel";
+import { RadekAkce } from "@/components/RadekAkce";
 
 /** Rozbalovací „+ přidat“ se seznamem k výběru. */
 function Pridat({ label, volby, onVyber }: { label: string; volby: { value: string; label: string }[]; onVyber: (v: string) => void }) {
@@ -33,7 +34,6 @@ export default function PartnerDetail() {
   const [edit, setEdit] = useState(false);
   const [del, setDel] = useState(false);
   const [odmena, setOdmena] = useState<Partial<Odmena> | null>(null);
-  const [delOdmena, setDelOdmena] = useState<Odmena | null>(null);
 
   const p = db.partneri.find((x) => x.id === id);
   if (nacita) return null;
@@ -101,7 +101,7 @@ export default function PartnerDetail() {
                   {!o.vyplaceno && (
                     <Button size="sm" variant="outline" onClick={() => void upravit("odmeny", o.id, { vyplaceno: true, datum_vyplaty: dnes() })}><Check className="size-4" /> Vyplaceno</Button>
                   )}
-                  <button onClick={() => setDelOdmena(o)} className="p-1 text-muted-foreground hover:text-bad" aria-label="Smazat odměnu"><Trash2 className="size-3.5" /></button>
+                  <RadekAkce co="odměnu" popis={`„${o.popis}“ – ${kc(o.castka)}.`} onUpravit={() => setOdmena(o)} onSmazat={() => void smazat("odmeny", o.id)} />
                 </li>
               );
             })}
@@ -175,8 +175,6 @@ export default function PartnerDetail() {
           if (odmena?.id) return upravit("odmeny", odmena.id, row);
           return !!(await vlozit("odmeny", { ...row, partner_id: p.id }));
         }} />
-      <Potvrdit open={!!delOdmena} onOpenChange={(o) => !o && setDelOdmena(null)} title="Smazat odměnu?" text={delOdmena ? `„${delOdmena.popis}“ – ${kc(delOdmena.castka)}.` : ""}
-        onConfirm={() => delOdmena && void smazat("odmeny", delOdmena.id)} />
       <Potvrdit open={del} onOpenChange={setDel} title="Smazat partnera?" text="Smažou se i jeho odměny, úkoly a účet. Byty a přivedení lidé zůstanou, jen bez partnera."
         onConfirm={async () => { if (await smazat("partneri", p.id)) nav("/partneri"); }} />
     </div>

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRightLeft, History, ShoppingCart, Activity, Hammer, Hom
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { PartnerRadek } from "@/components/PartnerRadek";
+import { RadekAkce } from "@/components/RadekAkce";
 import { retezBytu, udalostiBytu, odhadBytu, bytFinancovani, bytNaklady, bytRozdeleni, bytZisk, delkaFlipu, dnes, jmenoInvestora, jmenoKlienta, klientskyFlip, klientStav, nazevBytu, navrhFinancovani, MIN_DNU_DO_KONCE } from "@/lib/calc";
 import { BYT_FAZE, UCEL_NAZEV, type Alokace, type Byt, type Naklad } from "@/lib/types";
 import { datum, kc, pct } from "@/lib/format";
@@ -136,7 +137,7 @@ export default function BytDetail() {
               <div className="-mx-4 overflow-x-auto">
                 <table className="w-full min-w-[480px] text-sm">
                   <thead className="text-left text-xs text-muted-foreground">
-                    <tr><th className="px-4 py-1.5 font-medium">Investor</th><th className="px-2 font-medium">Na co</th><th className="px-2 text-right font-medium">Částka</th><th className="px-2 text-right font-medium">Podíl</th><th className="px-4 text-right font-medium">{z.odhad ? "Zisk (odhad)" : "Zisk"}</th></tr>
+                    <tr><th className="px-4 py-1.5 font-medium">Investor</th><th className="px-2 font-medium">Na co</th><th className="px-2 text-right font-medium">Částka</th><th className="px-2 text-right font-medium">Podíl</th><th className="px-4 text-right font-medium">{z.odhad ? "Zisk (odhad)" : "Zisk"}</th><th className="w-16 pr-3" /></tr>
                   </thead>
                   <tbody className="divide-y">
                     {fin.alokace.map((a) => {
@@ -149,6 +150,10 @@ export default function BytDetail() {
                           <td className="num px-2 text-right">{kc(a.castka)}</td>
                           <td className="num px-2 text-right">{pct(podil)}</td>
                           <td className={cn("num px-4 text-right", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>{z.zisk == null ? "–" : kc(Math.round(z.zisk * podil))}</td>
+                          <td className="pr-3" onClick={(e) => e.stopPropagation()}>
+                            <RadekAkce co="přiřazení" popis={`${inv ? jmenoInvestora(inv) : "?"} · ${kc(a.castka)} z tohoto bytu. Peníze se mu vrátí mezi volné.`}
+                              onUpravit={() => setAlok({ upravit: a })} onSmazat={() => void smazat("alokace", a.id)} />
+                          </td>
                         </tr>
                       );
                     })}
@@ -159,6 +164,7 @@ export default function BytDetail() {
                         <td className="num px-2 text-right">{kc(rozdeleni.firmaVlozila)}</td>
                         <td className="num px-2 text-right">{pct(rozdeleni.firmaPodil)}</td>
                         <td className={cn("num px-4 text-right font-semibold", z.zisk != null && (z.zisk >= 0 ? "text-good" : "text-bad"))}>{kc(rozdeleni.firmaZisk)}</td>
+                        <td />
                       </tr>
                     )}
                   </tbody>
@@ -206,7 +212,7 @@ export default function BytDetail() {
                     <div className="truncate text-xs text-muted-foreground">{[x.dodavatel, x.datum && datum(x.datum)].filter(Boolean).join(" · ")}</div>
                   </button>
                   <span className="num">{kc(x.castka)}</span>
-                  <button onClick={() => smazat("naklady", x.id)} className="p-1 text-muted-foreground hover:text-bad" aria-label="Smazat náklad"><Trash2 className="size-3.5" /></button>
+                  <RadekAkce co="náklad" popis={`${x.popis} · ${kc(x.castka)}.`} onUpravit={() => setNaklad(x)} onSmazat={() => void smazat("naklady", x.id)} />
                 </li>
               ))}
             </ul>
