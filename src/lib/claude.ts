@@ -1,6 +1,7 @@
 // Text pro Claude (vloží se do claude.ai / aplikace Claude – platí to stávající předplatné).
 // Posílá jen jména a čísla. NIKDY rodná čísla, adresy, účty, telefony ani e-maily.
 import { odhadBytu, bytFinancovani, bytNaklady, bytZisk, dnes, doporuceneTahy, doporuceni, kapitalFirmy, ziskFirmy, investorStav, jeAktivni, jmenoInvestora, jmenoKlienta, klientStav, klientskyFlip, nazevBytu } from "./calc";
+import { jmenoPartnera, partnerStav } from "./partneri";
 import { BYT_FAZE, INVESTOR_FAZE, UCEL_NAZEV, type DB } from "./types";
 
 const k = (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString("cs-CZ") + " Kč");
@@ -14,7 +15,13 @@ export const OTAZKY = [
   { id: "konec", text: "Kterým investorům končí období a co jim mám navrhnout (pokračovat / vyplatit)? Napiš i krátkou zprávu, kterou jim můžu poslat." },
 ] as const;
 
+/** Text pro claude.ai: přehled dat + otázka. */
 export function textProClaude(db: DB, otazka: string, bytId?: string): string {
+  return `${kontextProClaude(db, bytId)}\n\nOTÁZKA: ${otazka}\n\nOdpověz stručně a konkrétně (jména, částky, pořadí kroků). Pokud ti něco v datech chybí nebo nesedí, řekni to.`;
+}
+
+/** Přehled všech dat (bez otázky) – pro claude.ai i pro Poradce v aplikaci. */
+export function kontextProClaude(db: DB, bytId?: string): string {
   const d = dnes();
   const radky: string[] = [];
   radky.push(
@@ -80,6 +87,14 @@ export function textProClaude(db: DB, otazka: string, bytId?: string): string {
     for (const x of dop) radky.push(`- [${x.uroven}] ${x.titulek}: ${x.text}`);
   }
 
-  radky.push("", `OTÁZKA: ${otazka}`, "", "Odpověz stručně a konkrétně (jména, částky, pořadí kroků). Pokud ti něco v datech chybí nebo nesedí, řekni to.");
+  if (db.partneri.length) {
+    radky.push("", "PARTNEŘI (jméno | firma | byty na jejich firmu | přivedení lidé | odměny celkem / vyplaceno / dlužíme):");
+    for (const r of db.partneri) {
+      const s = partnerStav(r, db);
+      const lide = [...s.investori.map(jmenoInvestora), ...s.klienti.map(jmenoKlienta)].join(", ");
+      radky.push(`- ${jmenoPartnera(r)} | ${r.nazev_firmy ?? "–"} | ${s.byty.map(nazevBytu).join(", ") || "–"} | ${lide || "–"} | ${k(s.celkem)} / ${k(s.vyplaceno)} / ${k(s.dluzime)}`);
+    }
+  }
+
   return radky.join("\n");
 }

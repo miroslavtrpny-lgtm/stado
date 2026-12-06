@@ -5,8 +5,8 @@ import { naEmail } from "./ucet";
 import { PRAZDNY_PORTAL, portalZDb, type PortalData } from "./portal";
 import { demoData } from "./demo-data";
 
-const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+export const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const supabase: SupabaseClient | null = URL_ && KEY ? createClient(URL_, KEY) : null;
 export const DEMO = !supabase;

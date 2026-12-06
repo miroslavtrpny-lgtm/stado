@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, RotateCcw } from "lucide-react";
 import { TipNaPlochu } from "@/components/TipNaPlochu";
+import { Poradce } from "@/components/Poradce";
 import { cn } from "@/lib/utils";
 import { DEMO, odhlasit, resetDemo } from "@/lib/db";
 import { useStore } from "@/lib/store";
@@ -90,6 +91,7 @@ export default function Layout({ onLogout }: { onLogout: () => void }) {
         </main>
       </div>
 
+      <Poradce />
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {MENU.map((g) => (
           <NavLink key={g.label} to={g.karty[0].to} className={cn("flex min-w-0 flex-col items-center gap-0.5 py-2 text-[11px] font-medium text-muted-foreground", aktivni === g && "text-primary")}>
