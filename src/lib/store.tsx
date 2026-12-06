@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import * as api from "./db";
-import type { DB, Tabulka } from "./types";
+import { fazePoZmeneUveru, uveryPoZmeneFaze } from "./klientUver";
+import type { DB, Klient, KlientFaze, Tabulka, Uver } from "./types";
 
 interface Store {
   db: DB;
@@ -85,6 +86,7 @@ export function StoreProvider({ children, onOdhlaseni }: { children: ReactNode; 
   const vlozit: Store["vlozit"] = async (t, row) => {
     try {
       const r = await api.vlozit(t, row);
+      if (t === "uvery" && r) await sladitKlienta((r as Uver).klient_id, [...db.uvery, r as Uver]);
       await obnovit();
       return r;
     } catch (e) {
@@ -93,7 +95,35 @@ export function StoreProvider({ children, onOdhlaseni }: { children: ReactNode; 
     }
   };
 
+  // Fáze klienta ↔ stav úvěru: změna jednoho přepíše druhé (bez další synchronizace zpět).
+  async function sladitKlienta(klientId: string, uvery: Uver[]) {
+    const k = db.klienti.find((x) => x.id === klientId);
+    const faze = k && fazePoZmeneUveru(k.faze, uvery.filter((u) => u.klient_id === klientId));
+    if (faze) await zapsat("klienti", klientId, { faze });
+  }
+  async function sladitUvery(klientId: string, faze: KlientFaze) {
+    for (const z of uveryPoZmeneFaze(faze, db.uvery.filter((u) => u.klient_id === klientId)))
+      if (!(await zapsat("uvery", z.id, { stav: z.stav }))) return;
+  }
+
   const upravit: Store["upravit"] = async (t, id, patch) => {
+    if (t === "uvery" && "stav" in patch) {
+      const u = db.uvery.find((x) => x.id === id);
+      const ok = await zapsat(t, id, patch);
+      if (ok && u) await sladitKlienta(u.klient_id, db.uvery.map((x) => (x.id === id ? { ...x, ...(patch as Partial<Uver>) } : x)));
+      return ok;
+    }
+    if (t === "klienti" && "faze" in patch) {
+      const pred = db.klienti.find((x) => x.id === id)?.faze;
+      const faze = (patch as Partial<Klient>).faze;
+      const ok = await zapsat(t, id, patch);
+      if (ok && faze && faze !== pred) await sladitUvery(id, faze);
+      return ok;
+    }
+    return zapsat(t, id, patch);
+  };
+
+  const zapsat: Store["upravit"] = async (t, id, patch) => {
     // okamžitě v UI (drag & drop), pak uložit
     setDb((d) => ({ ...d, [t]: (d[t] as { id: string }[]).map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
     try {
