@@ -48,3 +48,10 @@ export function castiTextu(radek: string): CastTextu[] {
   if (pos < radek.length) out.push({ t: radek.slice(pos) });
   return out;
 }
+
+export const PORADCE_UDALOST = "stado:poradce";
+
+/** Otevře Poradce odkudkoli v aplikaci; připravená otázka se vloží do pole (odešle ji až správce). */
+export function otevritPoradce(otazka?: string, cil: EventTarget = window) {
+  cil.dispatchEvent(new CustomEvent<string | undefined>(PORADCE_UDALOST, { detail: otazka }));
+}

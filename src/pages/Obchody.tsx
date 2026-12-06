@@ -10,7 +10,7 @@ import { BYT_FAZE, type Byt } from "@/lib/types";
 import { kc, kcKratce, parseCastka } from "@/lib/format";
 import { PageHeader, Stat } from "@/components/common";
 import { ProdejDialog } from "@/components/ProdejDialog";
-import { ZeptejSeClauda } from "@/components/ZeptejSeClauda";
+import { ZeptejSePoradce } from "@/components/ZeptejSePoradce";
 import { KrokZpet } from "@/components/KrokZpet";
 import { ObchodyDetail, type DetailTyp } from "@/components/ObchodyDetail";
 import { NovyBytDialog, type NovyBytPreset } from "@/components/NovyBytDialog";
@@ -126,7 +126,7 @@ export default function Obchody() {
     <div className="space-y-6">
       <PageHeader title="Obchody" sub="Přetáhni byt na klienta = prodej. Firma bere marži, prodávající klient svůj dohodnutý podíl. Cíl: 30–40 % z každého bytu.">
         <KrokZpet />
-        <ZeptejSeClauda label="Zeptat se Clauda" vychoziOtazka="Podívej se na volné úvěry klientů a byty. Navrhni další tahy: komu prodat který byt a za kolik, a za kolik koupit nový byt, aby firma brala 30–40 % a využil se co nejvíc kapitál klientů. Hlídej odhad banky." />
+        <ZeptejSePoradce vychoziOtazka="Podívej se na volné úvěry klientů a byty. Navrhni další tahy: komu prodat který byt a za kolik, a za kolik koupit nový byt, aby firma brala 30–40 % a využil se co nejvíc kapitál klientů. Hlídej odhad banky." />
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

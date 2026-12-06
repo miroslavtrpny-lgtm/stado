@@ -1,4 +1,4 @@
-// Text pro Claude (vloží se do claude.ai / aplikace Claude – platí to stávající předplatné).
+// Přehled dat pro Poradce (Claude v aplikaci).
 // Posílá jen jména a čísla. NIKDY rodná čísla, adresy, účty, telefony ani e-maily.
 import { odhadBytu, bytFinancovani, bytNaklady, bytZisk, dnes, doporuceneTahy, doporuceni, kapitalFirmy, ziskFirmy, investorStav, jeAktivni, jmenoInvestora, jmenoKlienta, klientStav, klientskyFlip, nazevBytu } from "./calc";
 import { jmenoPartnera, partnerStav } from "./partneri";
@@ -14,11 +14,6 @@ export const OTAZKY = [
   { id: "rizika", text: "Zhodnoť portfolio: kde vidíš rizika (koncentrace, končící období, dlouhé prodeje, přetažené rekonstrukce) a co s tím." },
   { id: "konec", text: "Kterým investorům končí období a co jim mám navrhnout (pokračovat / vyplatit)? Napiš i krátkou zprávu, kterou jim můžu poslat." },
 ] as const;
-
-/** Text pro claude.ai: přehled dat + otázka. */
-export function textProClaude(db: DB, otazka: string, bytId?: string): string {
-  return `${kontextProClaude(db, bytId)}\n\nOTÁZKA: ${otazka}\n\nOdpověz stručně a konkrétně (jména, částky, pořadí kroků). Pokud ti něco v datech chybí nebo nesedí, řekni to.`;
-}
 
 /** Přehled všech dat (bez otázky) – pro claude.ai i pro Poradce v aplikaci. */
 export function kontextProClaude(db: DB, bytId?: string): string {

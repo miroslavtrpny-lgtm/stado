@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { kontextProClaude, textProClaude } from "./claude";
-import { castiTextu, zpravyProApi } from "./poradce";
+import { kontextProClaude } from "./claude";
+import { castiTextu, otevritPoradce, PORADCE_UDALOST, zpravyProApi } from "./poradce";
 import { demoData } from "./demo-data";
 
 describe("kontext pro poradce", () => {
@@ -16,11 +16,8 @@ describe("kontext pro poradce", () => {
     expect(t).toContain("PARTNEŘI");
     expect(t).toContain("Radek Černý");
   });
-  it("kontext nemá otázku, text pro claude.ai ano", () => {
+  it("kontext nemá otázku", () => {
     expect(kontextProClaude(db)).not.toContain("OTÁZKA:");
-    const t = textProClaude(db, "Kdo má volné peníze?");
-    expect(t.startsWith(kontextProClaude(db))).toBe(true);
-    expect(t).toContain("OTÁZKA: Kdo má volné peníze?");
   });
 });
 
@@ -42,5 +39,16 @@ describe("formát odpovědi", () => {
     expect(castiTextu("Jdi do *Klienti → Investoři* a **hned** zapiš 3 * 2")).toEqual([
       { t: "Jdi do " }, { t: "Klienti → Investoři", i: true }, { t: " a " }, { t: "hned", b: true }, { t: " zapiš 3 * 2" },
     ]);
+  });
+});
+
+describe("otevření poradce odkudkoli", () => {
+  it("pošle událost s připravenou otázkou (nebo bez ní)", () => {
+    const cil = new EventTarget();
+    const prislo: (string | null | undefined)[] = [];
+    cil.addEventListener(PORADCE_UDALOST, (e) => prislo.push((e as CustomEvent<string | undefined>).detail));
+    otevritPoradce("Kdo financuje byt?", cil);
+    otevritPoradce(undefined, cil);
+    expect(prislo).toEqual(["Kdo financuje byt?", null]); // CustomEvent bez detailu = null
   });
 });

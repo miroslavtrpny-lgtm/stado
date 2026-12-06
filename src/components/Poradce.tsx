@@ -4,7 +4,7 @@ import { useLocation } from "react-router-dom";
 import { Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { OTAZKY, kontextProClaude } from "@/lib/claude";
-import { castiTextu, zeptatSe, type Zprava } from "@/lib/poradce";
+import { castiTextu, PORADCE_UDALOST, zeptatSe, type Zprava } from "@/lib/poradce";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,6 +43,15 @@ export function Poradce() {
   const [chyba, setChyba] = useState<string | null>(null);
   const konec = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const otevri = (e: Event) => {
+      setOpen(true);
+      const q = (e as CustomEvent<string | undefined>).detail;
+      setText(q ?? ""); // tlačítko bez otázky = čisté pole (ne zbytek z jiné stránky)
+    };
+    window.addEventListener(PORADCE_UDALOST, otevri);
+    return () => window.removeEventListener(PORADCE_UDALOST, otevri);
+  }, []);
   useEffect(() => { konec.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [historie, ceka, open]);
 
   const poslat = async (otazka: string) => {
