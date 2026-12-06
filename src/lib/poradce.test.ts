@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { kontextProClaude, textProClaude } from "./claude";
-import { zpravyProApi } from "./poradce";
+import { castiTextu, zpravyProApi } from "./poradce";
 import { demoData } from "./demo-data";
 
 describe("kontext pro poradce", () => {
@@ -34,5 +34,13 @@ describe("zprávy pro API", () => {
   });
   it("prázdné zprávy a úvodní odpověď asistenta vynechá", () => {
     expect(zpravyProApi([{ role: "assistant", text: "Ahoj" }, { role: "user", text: "  " }, { role: "user", text: "Kolik?" }])).toEqual([{ role: "user", content: "Kolik?" }]);
+  });
+});
+
+describe("formát odpovědi", () => {
+  it("**tučně** a *kurzíva* bez hvězdiček", () => {
+    expect(castiTextu("Jdi do *Klienti → Investoři* a **hned** zapiš 3 * 2")).toEqual([
+      { t: "Jdi do " }, { t: "Klienti → Investoři", i: true }, { t: " a " }, { t: "hned", b: true }, { t: " zapiš 3 * 2" },
+    ]);
   });
 });

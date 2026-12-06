@@ -4,15 +4,15 @@ import { useLocation } from "react-router-dom";
 import { Loader2, RotateCcw, Send, Sparkles } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { OTAZKY, kontextProClaude } from "@/lib/claude";
-import { zeptatSe, type Zprava } from "@/lib/poradce";
+import { castiTextu, zeptatSe, type Zprava } from "@/lib/poradce";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-/** **tučně** uvnitř řádku */
+/** **tučně** a *kurzíva* uvnitř řádku */
 function tucne(t: string): ReactNode[] {
-  return t.split(/(\*\*[^*]+\*\*)/g).map((c, i) => (c.startsWith("**") && c.endsWith("**") ? <strong key={i}>{c.slice(2, -2)}</strong> : <Fragment key={i}>{c}</Fragment>));
+  return castiTextu(t).map((c, i) => (c.b ? <strong key={i}>{c.t}</strong> : c.i ? <em key={i}>{c.t}</em> : <Fragment key={i}>{c.t}</Fragment>));
 }
 
 /** Jednoduché zobrazení odpovědi: odstavce, odrážky, nadpisy, tučné. */

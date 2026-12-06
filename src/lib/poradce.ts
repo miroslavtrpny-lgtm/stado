@@ -32,3 +32,19 @@ export async function zeptatSe(kontext: string, historie: Zprava[]): Promise<{ o
     return { ok: false, chyba: "Nepodařilo se připojit – zkontroluj internet." };
   }
 }
+
+export interface CastTextu { t: string; b?: boolean; i?: boolean }
+
+/** Řádek odpovědi → části: **tučně**, *kurzíva* (hvězdičky zmizí; osamělá hvězdička zůstane). */
+export function castiTextu(radek: string): CastTextu[] {
+  const out: CastTextu[] = [];
+  const re = /\*\*([^*]+)\*\*|\*([^*\s][^*]*?[^*\s]|[^*\s])\*/g;
+  let pos = 0;
+  for (const m of radek.matchAll(re)) {
+    if (m.index > pos) out.push({ t: radek.slice(pos, m.index) });
+    out.push(m[1] != null ? { t: m[1], b: true } : { t: m[2], i: true });
+    pos = m.index + m[0].length;
+  }
+  if (pos < radek.length) out.push({ t: radek.slice(pos) });
+  return out;
+}
