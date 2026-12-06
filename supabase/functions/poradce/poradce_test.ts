@@ -1,6 +1,6 @@
 // deno test supabase/functions/poradce/ – testy bez skutečného volání Claude (nic se neplatí)
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { MODEL, obsluha, type Zavislosti } from "./index.ts";
+import { MODEL, obsluha, type Zavislosti } from "./obsluha.ts";
 
 const pozadavek = (telo: unknown, jwt = "token") =>
   new Request("https://x/functions/v1/poradce", {
